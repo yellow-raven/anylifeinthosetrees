@@ -3,11 +3,15 @@
 Question: does "one definition from orbit, six disagreeing maps up close" read, if the
 farthest zoom shows countries and the borders dissolve as you zoom in?
 
-Live page: https://claude.ai/artifact/M4vvNa8FR4Zvn7ycpG29H9 (variants via the bottom bar or `?variant=agree|fault|flicker`).
+Live page: https://claude.ai/artifact/M4vvNa8FR4Zvn7ycpG29H9 (variants via the three dots, keys 1-3, or `?variant=breath|sediment|fault`).
+
+Version 2 (current): one full-screen WebGL shader in the chosen look (shader-knobs.html "Chosen look"), no map library, no panels.
+Version 1 (MapLibre, panels, boxes) is in git history; dropped because it lost the feeling of the globe.
 
 Run locally:
 
     python3 build.py          # ~2 min; fetches only the box from public COGs, no accounts
+    python3 world.py          # world texture: FAO forest share per country, land, country ids
     python3 -m http.server -d site 8765
 
 Box: 80.0–78.8 W, 43.3–44.3 N (Toronto, Oak Ridges Moraine, farmland). Grid: 40 m web mercator (~29 m on the ground).
