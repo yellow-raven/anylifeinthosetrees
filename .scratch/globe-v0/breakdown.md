@@ -7,39 +7,39 @@ Made with Matt Pocock's `to-tickets` skill and published as GitHub issues with n
 | Issue | Title | Type | Blocked by |
 |---|---|---|---|
 | [#1](https://github.com/yellow-raven/anylifeinthosetrees/issues/1) | Pipeline: cell states for the Toronto ravine | AFK | None |
-| [#2](https://github.com/yellow-raven/anylifeinthosetrees/issues/2) | Choose the three sites and draw their boundaries | HITL | None |
+| [#2](https://github.com/yellow-raven/anylifeinthosetrees/issues/2) | Choose the sites and draw their boundaries (adds a boreal clearcut, data only) | HITL | None |
 | [#3](https://github.com/yellow-raven/anylifeinthosetrees/issues/3) | First browser slice: Toronto disagreement map | AFK | #1 |
 | [#4](https://github.com/yellow-raven/anylifeinthosetrees/issues/4) | "Too small, too thin" cell state | AFK | #3 |
-| [#5](https://github.com/yellow-raven/anylifeinthosetrees/issues/5) | Layer toggles and verdict header | AFK | #3 |
-| [#6](https://github.com/yellow-raven/anylifeinthosetrees/issues/6) | Prototype: MapLibre globe versus Globe.gl hand-off | HITL | #3 |
+| [#5](https://github.com/yellow-raven/anylifeinthosetrees/issues/5) | Hover readout | AFK | #3 |
+| [#6](https://github.com/yellow-raven/anylifeinthosetrees/issues/6) | Renderer check on real phones and GPUs | HITL | None |
 | [#7](https://github.com/yellow-raven/anylifeinthosetrees/issues/7) | Orbit view and the dive | AFK | #6 |
-| [#8](https://github.com/yellow-raven/anylifeinthosetrees/issues/8) | Prototype: the chosen look on the ravine | HITL | #3 |
-| [#9](https://github.com/yellow-raven/anylifeinthosetrees/issues/9) | Slow drift and official visual language | AFK | #4, #5, #8 |
+| [#8](https://github.com/yellow-raven/anylifeinthosetrees/issues/8) | Prototype: hover choice on the ravine | HITL | #3 |
+| [#9](https://github.com/yellow-raven/anylifeinthosetrees/issues/9) | Slow drift and honest visual language | AFK | #4, #5, #8 |
 | [#10](https://github.com/yellow-raven/anylifeinthosetrees/issues/10) | All three sites on the globe | AFK | #2, #4, #7 |
 | [#11](https://github.com/yellow-raven/anylifeinthosetrees/issues/11) | Hillshade and water basemap | AFK | #3 |
-| [#12](https://github.com/yellow-raven/anylifeinthosetrees/issues/12) | Toronto protection outline | AFK | #3 |
+| [#12](https://github.com/yellow-raven/anylifeinthosetrees/issues/12) | Toronto ravine outline and figure | AFK | #1 |
 | [#13](https://github.com/yellow-raven/anylifeinthosetrees/issues/13) | Field capture and handmade textures | HITL | #2 |
 | [#14](https://github.com/yellow-raven/anylifeinthosetrees/issues/14) | Ground drawer with placeholder material | AFK | #3 |
 | [#15](https://github.com/yellow-raven/anylifeinthosetrees/issues/15) | Real ground material and audio fades | AFK | #7, #13, #14 |
 | [#16](https://github.com/yellow-raven/anylifeinthosetrees/issues/16) | Phone layout | AFK | #5, #7, #14 |
 | [#17](https://github.com/yellow-raven/anylifeinthosetrees/issues/17) | Intro text | HITL | #7 |
 | [#18](https://github.com/yellow-raven/anylifeinthosetrees/issues/18) | Public link | HITL | #3 |
-| [#19](https://github.com/yellow-raven/anylifeinthosetrees/issues/19) | Visitor test and fixes | HITL | #9, #10, #11, #15, #16, #17, #18, #20, #21, #22 |
+| [#19](https://github.com/yellow-raven/anylifeinthosetrees/issues/19) | Visitor test and fixes | HITL | #9, #10, #11, #15, #16, #17, #18, #20, #21, #22, #25, #28, #29, #31 |
 | [#20](https://github.com/yellow-raven/anylifeinthosetrees/issues/20) | Satellite passes, clouds and precision per site | AFK | #3 |
 | [#21](https://github.com/yellow-raven/anylifeinthosetrees/issues/21) | Data quality toggle | AFK | #9, #20 |
 | [#22](https://github.com/yellow-raven/anylifeinthosetrees/issues/22) | Satellites in orbit | AFK | #7 |
+| [#24](https://github.com/yellow-raven/anylifeinthosetrees/issues/24) | Other maps of the same cells | AFK | #5 |
+| [#25](https://github.com/yellow-raven/anylifeinthosetrees/issues/25) | Disagreement between maps as unsettled ground | AFK | #9, #24 |
+| [#26](https://github.com/yellow-raven/anylifeinthosetrees/issues/26) | Time slider per site (version undecided, no milestone) | AFK | #24 |
+| [#27](https://github.com/yellow-raven/anylifeinthosetrees/issues/27) | Canopy height side by side, with uncertainty (Globe v1) | AFK | #5 |
+| [#28](https://github.com/yellow-raven/anylifeinthosetrees/issues/28) | The verdict as a range | AFK | #4 |
+| [#29](https://github.com/yellow-raven/anylifeinthosetrees/issues/29) | Global context grid | AFK | #7 |
+| [#30](https://github.com/yellow-raven/anylifeinthosetrees/issues/30) | EUDR reference map (JRC GFC2020) | AFK | #1 |
+| [#31](https://github.com/yellow-raven/anylifeinthosetrees/issues/31) | Clearcut state: still forest according to FAO | AFK | #2, #3 |
 
-## Draft tickets (awaiting review)
+## Draft tickets (published)
 
-| # | Title | Type | Version | Blocked by | What it delivers |
-|---|---|---|---|---|---|
-| 23 | Other maps of the same cells | AFK | v0 | #5 | Pipeline pulls Hansen v1.11, GLAD 2020, Esri/Impact Observatory 2021, WorldCover 2020, NTEMS (Ontario sites) and JRC TMF (coffee site, if in range); reads each with its own definition of forest or trees; writes a yes/no per map per cell and a count to the summary JSON. The verdict header lists each map's answer and year. Licences confirmed (NTEMS still open); JRC GFC2020 and IDEAM checked and added if no account is needed. |
-| 24 | "How many maps call this forest" layer | AFK | v0 | #9, #23 | A toggle where the agreement count ("4 of 7 maps say forest") is drawn as dither density, like data quality; WorldCover 2020 versus 2021 shown as the algorithm-change case with ESA's own statement. |
-| 25 | Time slider per site | AFK | v0 or v1 | #23 | A slider from 1984 or 2000 to 2024 stepping through the years each map covers: Hansen loss year, Esri yearly, WorldCover 2020/2021, NTEMS for Ontario. Header and agreement count follow the chosen year. |
-| 26 | Canopy height side by side, with uncertainty | AFK | v1 | #5 | Meta v1, Meta v2 and ETH 2020 heights per cell in the header, with ETH's per-pixel standard deviation; GEDI lidar footprints as dots where a laser measured the trees. ETH no-account access to the SD layer and GEDI login confirmed first. |
-| 27 | The verdict as a range | AFK | v0 (reported errors), v1 (per-pixel uncertainty) | #4 | Each measurement becomes a range (canopy height ± its error; later per-pixel SD and the spread across maps). The pipeline runs the FAO rules many times with plausible values (spatially correlated errors, not independent pixel noise) and gives each cell a probability of counting as FAO forest, and each site a forest area range ("FAO forest here: between X and Y ha, depending on measurement error"). Cells that flip between runs are drawn as their own state. Error figures taken from the papers. |
-
-If 23–25 are v0, the visitor test (#19) also waits on them. v1 tickets go in a separate "Globe v1" milestone.
+Drafts 23–27 were published as #24–#28 (#23 is the pull request that installed the skills). #26 has no milestone until its version is decided; #27 is in the "Globe v1" milestone. #29–#31 came from the prototype lessons below.
 
 ## Idea under discussion: zooming in breaks the single definition (global)
 
@@ -67,7 +67,7 @@ What it means for the tickets:
 - No glitch tear; only a faint colour split, strong dither and heavy grain carry the "glitch" (#8, #9).
 - Cold palette, almost no atmosphere, near-still rotation (#7).
 
-## Lessons from the Southern Ontario zoom prototype (proposed, not yet applied to the issues)
+## Lessons from the Southern Ontario zoom prototype (applied to the issues)
 
 Prototype: [Zoom prototype: Southern Ontario](https://claude.ai/artifact/M4vvNa8FR4Zvn7ycpG29H9), code in `prototypes/zoom-ontario/`. Tested only in a software renderer so far.
 
@@ -90,27 +90,28 @@ Prototype: [Zoom prototype: Southern Ontario](https://claude.ai/artifact/M4vvNa8
 14. **Touch has no hover**: reading needs tap-and-hold or a fixed reticle on phones (#16).
 
 ### Plan and content
-15. **The prototype drifted from the brief**: it shows maps disagreeing with each other, not FAO's definition disagreeing with them. The FAO verdict per cell (#1, #4, draft #27) stays the centre; map-vs-map agreement (#23, #24) is context and comes after.
+15. **The prototype drifted from the brief**: it shows maps disagreeing with each other, not FAO's definition disagreeing with them. The FAO verdict per cell (#1, #4, #28) stays the centre; map-vs-map agreement (#24, #25) is context and comes after.
 16. **The ravines must be the landing place, with a number:** hectares inside the ravine protection area that meet FAO's tree thresholds but are excluded as urban. Move #12 earlier and give it that figure.
 17. **The clearcut half of the headline needs a boreal site** with Hansen loss drawn as "still forest according to FAO" (temporarily unstocked). Make sure #2 picks one.
 18. **The EUDR's own map (JRC GFC2020)** is not loaded and its access is unchecked.
 
-### Proposed ticket changes
+### Ticket changes applied
+
 | Issue | Change |
 |---|---|
-| #1 Pipeline | Output textures (bitmask + per-map fractions) and a summary JSON; add Hansen loss year; gotchas from lesson 5; decide 10 m vs 30 m. |
-| #3 First browser slice | Single WebGL2 shader instead of MapLibre; hover readout instead of panels. |
-| #5 Layer toggles and verdict header | Rewrite as "Hover readout": figures beside the cursor, no header box; toggles reduced to keys or dots, if any. |
-| #6 MapLibre vs Globe.gl | Close as answered by the prototype, or narrow to "Renderer check on real phones and GPUs". |
-| #7 Orbit view and dive | One continuous zoom anchored under the cursor; FAO country shares from afar dissolving within the first step; warp in the texture only. |
-| #8 Chosen look on the ravine | Mostly done; narrow to the hover choice (one square, lens, figures only), HITL. |
-| #9 Slow drift | Slow fade damped near the ground, static grain, honesty rules (lesson 11). |
-| #12 Toronto protection outline | Move earlier (block only on #1); add the ravine figure (lesson 16). |
-| #16 Phone layout | Add reading on touch (lesson 14). |
-| #17 Intro text | Re-think given "no panels"; possibly a single line that fades. |
-| #2 Choose sites | Require a boreal clearcut site. |
-| Draft #23 Other maps | Reuse `build.py`; six maps already fetched for Southern Ontario. |
-| Draft #24 Agreement layer | Becomes the ochre speckle state, not a toggle. |
-| New | Global context grid (four maps, 0.1°), from `global.py`. |
-| New | Check and load JRC GFC2020 (EUDR reference map). |
-| New | Clearcut state: Hansen loss inside FAO forest drawn as "still forest". |
+| #1 | Outputs textures (bitmask + per-map fractions) and a summary JSON; Hansen loss year; gotchas from lesson 5; 10 m vs 30 m decision. |
+| #2 | Adds a boreal clearcut site, data only. |
+| #3 | Single WebGL2 shader, no legend box, a Sources link, WebGL2 fallback. |
+| #5 | Now "Hover readout": figures beside the cursor; verdict header and toggles dropped. |
+| #6 | Narrowed to "Renderer check on real phones and GPUs"; no longer blocked. |
+| #7 | One continuous zoom anchored under the cursor; FAO country shares only at the farthest zoom; warp in the texture only. |
+| #8 | Narrowed to the hover choice (one square, lens, figures only). |
+| #9 | Slow fade damped near the ground, static grain, honesty rules. |
+| #12 | Now "Toronto ravine outline and figure"; blocked only by #1. |
+| #16 | Reading on touch. |
+| #17 | One fading line, or none. |
+| #24 | Reuses `build.py`; six maps already fetched for Southern Ontario. |
+| #25 | The ochre speckle state, not a toggle. |
+| #29 | Global context grid (four maps, 0.1°) from `global.py`. |
+| #30 | Check and load JRC GFC2020. |
+| #31 | Hansen loss inside FAO forest drawn as "still forest". |
