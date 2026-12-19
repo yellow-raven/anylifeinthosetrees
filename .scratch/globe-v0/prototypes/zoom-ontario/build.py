@@ -92,8 +92,15 @@ count = sum(m.astype(np.uint8) for _, _, m in maps)
 k = 25  # 25 px * 40 m = 1 km window
 built_share = ndimage.uniform_filter(wc21_built, size=k)
 crop_share = ndimage.uniform_filter(wc21_crop, size=k)
+# Urban land use: FAO counts trees in urban parks, gardens and settlements as "other land with tree cover", not forest.
+# GHSL Degree of Urbanisation 2020 (JRC, CC BY 4.0, 1 km): classes 21-23 urban clusters, 30 urban centre.
+# Download GHS_SMOD_E2020_GLOBE_R2023A_54009_1000_V2_0.zip from the JRC GHSL FTP and unzip into .cache/ghsl/.
+with rasterio.open(os.path.join(CACHE, 'ghsl', 'GHS_SMOD_E2020_GLOBE_R2023A_54009_1000_V2_0.tif')) as src:
+    smod = np.zeros((HEIGHT, WIDTH), np.uint8)
+    reproject(rasterio.band(src, 1), smod, dst_transform=DST_T, dst_crs=DST_CRS, resampling=Resampling.nearest)
+urban = smod >= 21
 use = np.zeros((HEIGHT, WIDTH), np.uint8)
-use[built_share > .5] = 1
+use[(built_share > .5) | urban] = 1
 use[(crop_share > .5) & (use == 0)] = 2
 
 # The globe's one definition: FAO thresholds on Hansen 2000 (no land use, no loss), fraction per ~1 km.
@@ -161,6 +168,7 @@ stats = {
     'canopy_not_forest_share': round(float(((chm5 >= .5) & (use > 0) & ~water).sum() / (~water).sum()), 4),
     'single_share': round(float(single[~water].mean()), 4),
     'verdict_ha': verdict_ha,
+    'urban_share_ghsl': round(float(urban[~water].mean()), 4),
 }
 json.dump(stats, open(os.path.join(OUT, 'stats.json'), 'w'), indent=1, ensure_ascii=False)
 print(json.dumps(stats, indent=1, ensure_ascii=False))

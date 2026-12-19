@@ -63,14 +63,15 @@
   438868,
   1324147
  ],
- "canopy_not_forest_share": 0.0225,
+ "canopy_not_forest_share": 0.054,
  "single_share": 0.318,
  "verdict_ha": {
-  "fao_forest_with_trees": 149708,
-  "trees_on_urban_land": 7039,
-  "trees_on_farmland": 9488,
-  "trees_patch_under_half_ha": 9507,
-  "fao_forest_without_trees": 994,
+  "fao_forest_with_trees": 130280,
+  "trees_on_urban_land": 30408,
+  "trees_on_farmland": 9356,
+  "trees_patch_under_half_ha": 5697,
+  "fao_forest_without_trees": 768,
   "young_trees_3_5m": 1059
- }
+ },
+ "urban_share_ghsl": 0.2943
 }

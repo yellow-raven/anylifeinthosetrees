@@ -43,7 +43,7 @@ button.q:hover,button.q:focus-visible{color:var(--ink)}
 <p>Countries: Natural Earth. Forest share 2020: FAOSTAT Land Use.</p>
 <p>Everywhere, on a 0.1° grid read from each map's low-resolution copies: ESA WorldCover 2020 and 2021 (CC BY 4.0), Esri / Impact Observatory 2021 (CC BY 4.0), Meta and WRI canopy height v2 (CC BY 4.0).</p>
 <p>Southern Ontario, at 30 m: the same four plus Hansen et al. Global Forest Change v1.11 and GLAD Global Land Cover 2020.</p>
-<p>FAO’s verdict there is our reading, not FAO’s: Meta heights for trees over 5 m and 10 % cover, patches over 0.5 ha, land use from WorldCover built-up and cropland within 500 m, and Hansen loss since 2000 for cleared land still counted as forest.</p>
+<p>FAO’s verdict there is our reading, not FAO’s: Meta heights for trees over 5 m and 10 % cover, patches over 0.5 ha, urban land from GHSL’s Degree of Urbanisation (urban centres and clusters, JRC, CC BY 4.0) or mostly built-up within 500 m, farmland from WorldCover cropland within 500 m, and Hansen loss since 2000 for cleared land still counted as forest.</p>
 </div>
 <script>
 {
@@ -362,7 +362,7 @@ const read = () => {
         [head, sub] = [
           [q.young > .5 ? 'Young trees, not yet forest by height' : 'No trees, not forest', q.young > .5 ? 'GLAD sees trees 3–5 m. FAO counts young trees as forest if they are expected to reach 5 m.' : seen],
           ['Forest, by FAO\u2019s definition', 'Trees over 5 m on a patch over 0.5 ha, on land not mostly built-up or farmed · ' + seen],
-          ['Trees, but not forest to FAO', 'Canopy over 5 m, but the land around is mostly built-up: FAO counts it as urban land · ' + seen],
+          ['Trees, but not forest to FAO', 'Canopy over 5 m, inside the city: FAO counts trees in urban parks and gardens as \u2018other land with tree cover\u2019, not forest · ' + seen],
           ['Trees, but not forest to FAO', 'Canopy over 5 m, but the land around is mostly farmed: FAO counts it as agricultural land · ' + seen],
           ['Trees, but not forest to FAO', 'Canopy over 5 m, but the patch is under 0.5 ha · ' + seen],
           ['Forest to FAO, but no trees', `Hansen saw trees here in 2000 and their loss in ${2000 + q.yr}. No map sees trees now, and the land has not become city or farm, so FAO would probably still count it as forest: cleared, expected to regrow. ` + seen],

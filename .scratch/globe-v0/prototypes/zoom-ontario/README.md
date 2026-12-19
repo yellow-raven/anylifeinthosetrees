@@ -37,3 +37,10 @@ no map sees trees now, land not city or farm: FAO's "temporarily unstocked"); oc
 In the box: 149,708 ha FAO forest with trees, 7,039 ha trees on urban land, 9,488 ha on farmland, 9,507 ha in
 patches under 0.5 ha, 994 ha FAO forest without trees, 1,059 ha young trees 3–5 m (GLAD). "Toronto ravines" fly link
 to the Don Valley. Files added: fracC.png (mipmapped verdict fractions), verdict.png (hover: state, loss year, young).
+
+Version 5.1: urban land is now GHSL Degree of Urbanisation 2020 (urban centres and clusters, classes 21–30, 1 km,
+CC BY 4.0) or mostly built-up within 500 m. FAO counts trees in urban parks and gardens as "other land with tree cover"
+(FRA 2020/2025 notes; FAO's Remote Sensing Survey: "Settlement with trees includes urban green areas, parks and
+gardens"), so High Park and the Toronto ravines are no longer FAO forest; Rouge Park (GHSL very low density rural) is.
+Box now: 130,280 ha FAO forest with trees, 30,408 ha trees on urban land, 768 ha FAO forest without trees.
+Needs .cache/ghsl/GHS_SMOD_E2020_GLOBE_R2023A_54009_1000_V2_0.tif (JRC GHSL FTP, ~36 MB zip).
