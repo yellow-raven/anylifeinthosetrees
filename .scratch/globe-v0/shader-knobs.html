@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Globe shader knobs</title>
+<meta name="claude:search" content="An interactive shader lab for a dark globe whose surface is a grid of land-cover cells that flicker, warp, glitch and grow. Sliders and presets change cell size, flicker rate, organic warp, glitch, dither, grain and palette, beside a catalogue of each knob, where it lives in Globe.gl, three.js and MapLibre, and handmade textures that can be scanned and used as shader inputs. Like a shader playground or a creative-coding sketchbook.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Inter:wght@400;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0d110e;--bg2:#141a15;--ink:#e8eee4;--dim:#a6b0a2;--line:#2a332b;--cold:#8fb6cf;--warm:#c9b25a;--moss:#9fbf6a;--hot:#e0745a}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:650;line-height:1.08;margin:0 0 .4em}
+h1{font-size:clamp(32px,5vw,52px)}
+h2{font-size:clamp(26px,3.4vw,38px)}
+h3{font-size:19px;font-weight:500}
+p{margin:0 0 1em;max-width:68ch}
+a{color:var(--cold)}
+code,.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.92em}
+code{overflow-wrap:anywhere;color:#cfe0ea}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.alt{background:var(--bg2)}
+.lede{color:var(--dim);font-size:17px}
+nav.scroll{display:flex;gap:18px;overflow-x:auto;padding-bottom:4px;margin-top:14px}
+nav.scroll a{flex:none;color:var(--dim);text-decoration:none;border-bottom:1px solid var(--line);padding:6px 0}
+nav.scroll a:hover{color:var(--ink)}
+.lab{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:28px;align-items:start;margin-top:22px}
+@media(max-width:860px){.lab{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative;aspect-ratio:1/1;max-height:78vh;width:100%;background:#060807;border-radius:6px;overflow:hidden}
+canvas{display:block;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:12px;font-size:14px;color:var(--dim)}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;background:var(--c);border-radius:2px}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+button{font:inherit;font-size:15px;color:var(--ink);background:#1d251e;border:1px solid var(--line);border-radius:999px;padding:10px 16px;min-height:44px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--warm);outline-offset:2px}
+.knobs{display:grid;gap:4px}
+.knob{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:8px 0;border-top:1px solid var(--line)}
+.knob label{font-weight:600;font-size:15px}
+.knob output{font-family:"IBM Plex Mono",monospace;font-size:14px;color:var(--warm)}
+.knob input{grid-column:1/-1;width:100%;accent-color:var(--warm);height:28px}
+.knob small{grid-column:1/-1;color:var(--dim);font-size:13.5px;line-height:1.4}
+.tag{font-size:13px;color:var(--cold)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.note{font-size:13.5px;color:var(--dim)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px 10px 0;border-bottom:1px solid var(--line)}
+th{font-weight:600;color:var(--dim);font-size:14px}
+td:first-child{font-weight:600;white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:18px;margin-top:18px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:18px}
+.alt .card{background:#101511}
+.card p{font-size:15px;color:var(--dim);margin:0 0 .6em}
+.card .becomes{font-size:14px;color:var(--ink);margin:0}
+.card .becomes b{color:var(--warm);font-weight:600}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+@media(max-width:760px){.split{grid-template-columns:minmax(0,1fr)}}
+.states{display:grid;gap:10px;margin-top:10px}
+.st{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+@media(max-width:520px){.st{grid-template-columns:minmax(0,1fr)}}
+.st b{color:var(--c)}
+.st span{color:var(--dim);font-size:15px}
+ol.steps{padding-left:1.2em;max-width:72ch}
+ol.steps li{margin-bottom:.7em}
+.big{font-family:Fraunces,Georgia,serif;font-size:clamp(28px,4vw,44px);color:var(--warm);line-height:1}
+.guard{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:22px;margin-top:14px}
+.guard div p{font-size:15px;color:var(--dim)}
+@media(max-width:600px){table{font-size:13.5px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--dim);font-weight:400}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap">
+  <h1>Globe shader knobs</h1>
+  <p class="lede">What we can turn, from hard pixels to living surface. Play with the globe below, then see where each knob lives in Globe.gl, three.js and MapLibre, and what we could make by hand and scan in.</p>
+  <nav class="scroll" aria-label="Sections">
+   <a href="#lab">Lab</a><a href="#all-knobs">All knobs</a><a href="#meaning">Glitch vs organic</a><a href="#handmade">Make it by hand</a><a href="#digitize">Digitize</a><a href="#guardrails">Guardrails</a>
+  </nav>
+ </div>
+</header>
+
+<section class="band" id="lab">
+ <div class="wrap">
+  <div class="lab">
+   <div>
+    <div class="stage"><canvas id="gl" aria-label="Rotating globe whose land is a grid of land-cover cells, rendered with the current knob settings"></canvas></div>
+    <div class="legend">
+     <span style="--c:#5f8f6e">Agree: forest</span>
+     <span style="--c:#39403a">Agree: not forest</span>
+     <span style="--c:#e0745a">Erased by use (flickers)</span>
+     <span style="--c:#c9b25a">Too small, too thin (flickers)</span>
+     <span style="--c:#8fb6cf">Counted by rule (still)</span>
+    </div>
+    <p class="note" style="margin-top:10px">The continents and cell states are random noise, not real data: this shows the look, not the sites.</p>
+   </div>
+   <div>
+    <div class="presets" id="presets"></div>
+    <div class="knobs" id="knobs"></div>
+    <div class="row">
+     <button id="play" type="button" aria-pressed="false">Pause</button>
+     <button id="copy" type="button">Copy settings</button>
+     <span class="note" id="copied" role="status"></span>
+    </div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band alt" id="knobs-sec">
+ <div class="wrap" id="all-knobs">
+  <h2>Every knob, and where it lives</h2>
+  <p>Our stack gives three places to style: the orbit view (Globe.gl, which is three.js underneath, so any three.js material or post effect works), the ground view (MapLibre GL JS), and the tiles the Python pipeline bakes. Baked looks are free at runtime; shader looks cost GPU on phones.</p>
+  <div class="scroll">
+   <table class="stack">
+    <thead><tr><th>Knob</th><th>What it does</th><th>Where it lives</th><th>Phone cost</th></tr></thead>
+    <tbody id="tbl"></tbody>
+   </table>
+  </div>
+  <p class="note" style="margin-top:14px">MapLibre GL JS v5 also has its own globe projection. It could replace the Globe.gl hand-off with one continuous map, but its globe styling is far less open than a three.js scene. Worth a prototype before ticket 06.</p>
+ </div>
+</section>
+
+<section class="band" id="meaning">
+ <div class="wrap split">
+  <div>
+   <h2>Glitch is the accounting, organic is the life</h2>
+   <p>The spec already splits the look in two: official layers are cold, flat and hard-edged; ground material is warm and soft. Glitch and organic map onto that split, so the effects carry the argument instead of decorating it.</p>
+   <p><b style="color:var(--hot)">Glitch</b> belongs to the classification failing: pixels that the rules cannot hold still, RGB tearing where two maps disagree, quantised steps, scanlines.</p>
+   <p><b style="color:var(--moss)">Organic</b> belongs to what lives there: edges that bleed and grow past the 10 m grid, slow unsynchronised breathing, textures scanned from the site itself.</p>
+  </div>
+  <div class="states">
+   <div class="st" style="--c:#5f8f6e"><b>Agree: forest</b><span>Organic, quiet. Soft edges, slow breathing at different phases, lichen texture.</span></div>
+   <div class="st" style="--c:#8a948b"><b>Agree: not forest</b><span>Near-invisible. Dark, flat, no motion.</span></div>
+   <div class="st" style="--c:#e0745a"><b>Erased by use</b><span>Both at once: the organic texture underneath, a glitch tear on top that keeps snapping it back to "not forest".</span></div>
+   <div class="st" style="--c:#c9b25a"><b>Too small, too thin</b><span>Pixel glitch at the edge of the 0.5 ha patch: cells that dither in and out of existence.</span></div>
+   <div class="st" style="--c:#8fb6cf"><b>Counted by rule</b><span>Perfect, flat and still. No grain, no warp, no sound. The absence of texture is the point.</span></div>
+  </div>
+ </div>
+</section>
+
+<section class="band alt" id="handmade">
+ <div class="wrap">
+  <h2>Make it by hand, scan it, feed it to the shader</h2>
+  <p>A shader reads images as numbers. Anything we make in the world and photograph or scan can become a noise source, a mask, a flow field or a moving texture, in place of the procedural noise in the lab above. Best when made from the sites themselves.</p>
+  <div class="grid" id="cards"></div>
+ </div>
+</section>
+
+<section class="band" id="digitize">
+ <div class="wrap split">
+  <div>
+   <h2>From object to shader input</h2>
+   <ol class="steps">
+    <li><b>Capture flat and even.</b> Flatbed scanner at 1200 dpi for leaves, prints and paper; overcast light or a light tent for bark and soil; phone on a tripod for time-lapse.</li>
+    <li><b>Make it tile.</b> Offset by half its size and paint out the seam, so it repeats across the globe without a visible grid. Free tools: GIMP's offset filter, or Materialize for normal maps from a photo.</li>
+    <li><b>Turn it into grey values.</b> Most uses need one channel: brightness as height, density or threshold.</li>
+    <li><b>Pack channels.</b> Put up to four greyscale maps in one image (R lichen, G paper fibre, B flow, A mask): one texture fetch instead of four.</li>
+    <li><b>Keep it small.</b> 1024 or 2048 px square, WebP. Moving material as a short looping WebM video (three.js <code>VideoTexture</code>, MapLibre video source) or a frame atlas.</li>
+    <li><b>Bake where you can.</b> Anything that does not move can be multiplied into the raster tiles by the Python pipeline, at no runtime cost.</li>
+   </ol>
+  </div>
+  <div>
+   <h2>What one texture can drive</h2>
+   <div class="states">
+    <div class="st" style="--c:var(--warm)"><b>Threshold</b><span>Cells appear where the texture is brighter than a moving value: growth, decay, "dissolving" a verdict.</span></div>
+    <div class="st" style="--c:var(--warm)"><b>Displacement</b><span>Offset where the shader samples the tiles: ink-marbling warp, shimmer like heat or water.</span></div>
+    <div class="st" style="--c:var(--warm)"><b>Flow</b><span>Two channels as a direction field; flicker and grain travel along it like sap or slime mould.</span></div>
+    <div class="st" style="--c:var(--warm)"><b>Phase</b><span>Each cell takes its flicker phase from the texture, so the globe breathes in patches, not in unison.</span></div>
+    <div class="st" style="--c:var(--warm)"><b>Overlay</b><span>Multiplied over colour: paper grain, film dust, light leaks.</span></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band alt" id="guardrails">
+ <div class="wrap">
+  <h2>Guardrails</h2>
+  <div class="guard">
+   <div><div class="big">3 per second</div><p>WCAG 2.3.1: nothing flashes more than three times a second. Glitch bursts count; keep flicker at 1–2 Hz as the spec says, and avoid large saturated-red flashes. Off-the-shelf three.js <code>GlitchPass</code> breaks this by default.</p></div>
+   <div><div class="big">Reduced motion</div><p>Under <code>prefers-reduced-motion</code>: no flicker, no rotation, no glitch bursts. The disagreement becomes a static hatch, as in the lab when you pause it.</p></div>
+   <div><div class="big">Phones</div><p>Budget roughly one full-screen post pass plus one custom material. Bloom and depth of field are the expensive ones. Render at device pixel ratio 1.5 at most.</p></div>
+   <div><div class="big">Own material</div><p>Textures we make ourselves have no licence question. Anything from an archive needs a licence that allows modification, same as the basemap in ticket 03.</p></div>
+  </div>
+ </div>
+</section>
+
+<script>
+{
+const K=[
+ {id:'cell',name:'Cell size',min:20,max:260,step:1,v:110,fmt:v=>Math.round(v)+' cells',desc:'How coarse the classification grid looks. Coarse reads as official, fine reads as texture.',where:'Globe.gl custom globeMaterial; MapLibre raster-resampling: nearest; or baked tile size',cost:'Free',tag:'Orbit + ground'},
+ {id:'hz',name:'Flicker rate',min:0,max:2.8,step:.05,v:1.2,fmt:v=>v.toFixed(2)+' Hz',desc:'How often disagreeing cells switch state. Kept under 3 Hz.',where:'Shader uniform driven by time; MapLibre custom layer, or raster-opacity animated on two layers',cost:'Low',tag:'Orbit + ground'},
+ {id:'desync',name:'Desync',min:0,max:1,step:.01,v:.6,fmt:v=>Math.round(v*100)+'%',desc:'0 = every cell flips together like a machine; 1 = each cell on its own phase, like breathing.',where:'Per-cell phase from a hash or a scanned texture',cost:'Free',tag:'Organic'},
+ {id:'warp',name:'Organic warp',min:0,max:1.2,step:.01,v:.35,fmt:v=>v.toFixed(2),desc:'Bends the grid with layered noise so cell borders wander like growth rings.',where:'Domain-warped noise in the fragment shader; or a scanned displacement map',cost:'Medium',tag:'Organic'},
+ {id:'soft',name:'Bleed',min:0,max:1,step:.01,v:.25,fmt:v=>Math.round(v*100)+'%',desc:'How much life leaks past the 10 m grid: from hard pixels to soft, moss-like edges.',where:'Mix of cell value and continuous noise; MapLibre raster-resampling: linear',cost:'Low',tag:'Organic'},
+ {id:'glitch',name:'Glitch tear',min:0,max:1,step:.01,v:.2,fmt:v=>Math.round(v*100)+'%',desc:'Horizontal bands that jump sideways, as in a corrupted scan.',where:'Post pass on the whole frame (three.js EffectComposer via globe.postProcessingComposer())',cost:'Low',tag:'Glitch'},
+ {id:'rgb',name:'Colour split',min:0,max:.03,step:.001,v:.006,fmt:v=>(v*1000).toFixed(0),desc:'Red, green and blue drift apart: two maps that do not line up.',where:'RGBShiftShader post pass; or per-layer offset in MapLibre custom layer',cost:'Low',tag:'Glitch'},
+ {id:'dither',name:'Dither',min:0,max:1,step:.01,v:.2,fmt:v=>Math.round(v*100)+'%',desc:'Fewer colour steps with an ordered pattern, like a print or an old satellite product.',where:'Post pass (Bayer matrix), or baked into tiles by the pipeline',cost:'Free',tag:'Glitch'},
+ {id:'grain',name:'Grain',min:0,max:.3,step:.005,v:.06,fmt:v=>(v*100).toFixed(0),desc:'Moving film noise. Swap for scanned film grain or paper fibre.',where:'FilmPass, or a grain texture multiplied in',cost:'Free',tag:'Both'},
+ {id:'warm',name:'Palette',min:0,max:1,step:.01,v:.3,fmt:v=>v<.5?'cold':'warm',desc:'Cold official palette to warm ground palette.',where:'Lookup texture (a 256×1 colour ramp) shared by orbit and ground',cost:'Free',tag:'Both'},
+ {id:'glow',name:'Atmosphere',min:0,max:1.5,step:.01,v:.6,fmt:v=>v.toFixed(2),desc:'The halo around the Earth.',where:'Globe.gl atmosphereColor and atmosphereAltitude, or a custom rim shader',cost:'Free',tag:'Orbit'},
+ {id:'rot',name:'Spin',min:0,max:.4,step:.005,v:.08,fmt:v=>v.toFixed(3),desc:'Idle rotation speed.',where:'Globe.gl controls().autoRotate and autoRotateSpeed',cost:'Free',tag:'Orbit'}
+];
+const P={
+ 'Official':{cell:70,hz:1,desync:0,warp:0,soft:0,glitch:0,rgb:0,dither:.55,grain:0,warm:0,glow:.3,rot:.05},
+ 'Glitch':{cell:90,hz:2.4,desync:.15,warp:.1,soft:0,glitch:.75,rgb:.02,dither:.45,grain:.12,warm:.15,glow:.5,rot:.1},
+ 'Organic':{cell:200,hz:.5,desync:1,warp:.9,soft:.8,glitch:0,rgb:0,dither:0,grain:.07,warm:.85,glow:.9,rot:.04},
+ 'Both (proposed)':{cell:110,hz:1.2,desync:.6,warp:.35,soft:.25,glitch:.2,rgb:.006,dither:.2,grain:.06,warm:.3,glow:.6,rot:.08}
+};
+const extra=[
+ ['Canopy as relief','Canopy height encoded as a terrain tile so trees rise as real 3D relief in the ground view.','MapLibre raster-dem source + terrain or hillshade, pipeline writes Terrarium-encoded tiles','Medium'],
+ ['Rings and pulses','Slow ripples out from each site marker.','Globe.gl ringsData (ringPropagationSpeed, ringRepeatPeriod)','Low'],
+ ['Afterimage trails','Moving things leave a fading smear, like long exposure.','three.js AfterimagePass','Low'],
+ ['Halftone and dots','Print-like dot patterns for the official layers.','three.js HalftonePass or DotScreenPass','Low'],
+ ['Pixelated render','Renders the globe at low resolution with crisp outlines.','three.js RenderPixelatedPass','Low'],
+ ['Bloom','Soft glow around bright cells and markers.','three.js UnrealBloomPass','High'],
+ ['Sound-reactive','Flicker or grain follows the loudness of the field recording.','Web Audio AnalyserNode feeding a shader uniform','Low'],
+ ['Colour grading','Brightness, contrast, saturation and hue of each raster layer.','MapLibre raster-brightness-min/max, raster-contrast, raster-saturation, raster-hue-rotate','Free']
+];
+const cards=[
+ ['Flatbed slit-scan of a leaf','Move a leaf, bark slab or moss clump slowly across the scanner glass while it scans. The image stretches and tears.','A real, organic <b>glitch tear</b> texture, made at the site. Replaces the synthetic band jump.'],
+ ['Anthotype','A print made with juice crushed from the site\'s own plants, exposed to sun under a leaf or a printed WorldCover tile. Fades over weeks.','A <b>colour ramp</b> and <b>threshold</b> texture literally made from each site; photograph it weekly for a fading sequence.'],
+ ['Cyanotype or lumen print','Leaves and needles laid on sun-sensitive paper. Christmas tree needles versus ravine leaf litter, side by side.','<b>Masks</b> and <b>threshold</b> maps; the plantation\'s print is regular, the ravine\'s is chaos.'],
+ ['Bark and lichen rubbings','Wax crayon or graphite on paper over bark, roots, stumps.','<b>Height</b> and <b>overlay</b> texture for the forest cells; tiles well.'],
+ ['Ink marbling (suminagashi)','Ink floated on water and lifted on paper. Use creek water from the ravine.','A <b>flow field</b> and <b>displacement map</b> for the organic warp.'],
+ ['Slime mould or mycelium time-lapse','Physarum on agar, fed oat flakes placed on the site map, photographed every 10 minutes for days.','A looping <b>video texture</b> or growth <b>threshold</b> sequence: life finding paths the grid ignores.'],
+ ['CRT and photocopier degradation','Show a WorldCover tile on an old CRT and rephotograph it; or photocopy the FAO definition a copy of a copy, 30 times.','Authentic <b>scanlines, moiré and toner noise</b> for the official layers, in place of FilmPass.'],
+ ['Expired film of the canopy','Shoot looking up into the canopy on expired or redscale film, scan with dust.','<b>Grain</b>, dust and light-leak <b>overlays</b> that belong to the ground material.'],
+ ['Dawn chorus spectrogram','The field recording drawn as a spectrogram: time across, pitch up.','A <b>texture</b> wrapped on each site\'s cells, and live <b>sound-reactive</b> input while it plays.'],
+ ['Hand-drawn annotations','Pencil or ink over a printout of each site\'s cell map, as the spec asks.','Scanned and vectorised as an <b>overlay</b> layer in the ground view.']
+];
+const $=i=>document.getElementById(i);
+$('tbl').innerHTML=K.map(k=>`<tr><td>${k.name}</td><td>${k.desc}</td><td>${k.where}</td><td>${k.cost}</td></tr>`).join('')+extra.map(e=>`<tr><td>${e[0]}</td><td>${e[1]}</td><td>${e[2]}</td><td>${e[3]}</td></tr>`).join('');
+$('cards').innerHTML=cards.map(c=>`<div class="card"><h3>${c[0]}</h3><p>${c[1]}</p><p class="becomes">${c[2]}</p></div>`).join('');
+$('knobs').innerHTML=K.map(k=>`<div class="knob"><label for="k-${k.id}">${k.name} <span class="tag">· ${k.tag}</span></label><output id="o-${k.id}" for="k-${k.id}"></output><input type="range" id="k-${k.id}" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.v}"><small>${k.desc}</small></div>`).join('');
+$('presets').innerHTML=Object.keys(P).map(n=>`<button type="button" data-p="${n}" aria-pressed="${n==='Both (proposed)'}">${n}</button>`).join('');
+const val={};
+const sync=()=>K.forEach(k=>{val[k.id]=+$('k-'+k.id).value;$('o-'+k.id).textContent=k.fmt(val[k.id])});
+K.forEach(k=>$('k-'+k.id).addEventListener('input',()=>{sync();document.querySelectorAll('[data-p]').forEach(b=>b.setAttribute('aria-pressed','false'))}));
+document.querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click',()=>{const p=P[b.dataset.p];K.forEach(k=>$('k-'+k.id).value=p[k.id]);sync();document.querySelectorAll('[data-p]').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'))}));
+sync();
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(JSON.stringify(val,null,1));$('copied').textContent='Copied'}catch(e){$('copied').textContent='Copy blocked by the browser'}});
+
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let running=!reduce;
+const pb=$('play');
+const setPlay=()=>{pb.textContent=running?'Pause':'Play';pb.setAttribute('aria-pressed',running?'false':'true')};
+setPlay();
+pb.addEventListener('click',()=>{running=!running;setPlay()});
+
+const cv=$('gl');
+const gl=cv.getContext('webgl',{antialias:false,preserveDrawingBuffer:false});
+if(!gl){cv.parentNode.insertAdjacentHTML('beforeend','<p style="padding:20px">WebGL is not available in this browser.</p>')}
+else{
+const vs=`attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}`;
+const fs=`precision highp float;
+uniform vec2 R;uniform float T,uCell,uHz,uDesync,uWarp,uSoft,uGlitch,uRgb,uDither,uGrain,uWarm,uGlow,uRot,uHatch;
+float h1(float n){return fract(sin(n)*43758.5453);}
+float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float h3(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
+float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),
+            mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fbm(vec3 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*n3(p);p*=2.03;a*=.5;}return s;}
+vec3 pal(int s){
+ vec3 c0=vec3(.36,.56,.43),c1=vec3(.22,.25,.23),c2=vec3(.88,.45,.35),c3=vec3(.79,.70,.35),c4=vec3(.56,.71,.81);
+ vec3 w0=vec3(.42,.58,.25),w1=vec3(.24,.2,.15),w2=vec3(.93,.5,.3),w3=vec3(.86,.72,.36),w4=vec3(.66,.72,.7);
+ if(s==0)return mix(c0,w0,uWarm);if(s==1)return mix(c1,w1,uWarm);if(s==2)return mix(c2,w2,uWarm);if(s==3)return mix(c3,w3,uWarm);return mix(c4,w4,uWarm);}
+vec3 scene(vec2 p){
+ float r=length(p);
+ vec3 bg=vec3(.02,.03,.025);
+ if(r>1.){float g=uGlow*exp(-(r-1.)*9.);return bg+g*mix(vec3(.35,.55,.7),vec3(.6,.7,.4),uWarm);}
+ float z=sqrt(1.-r*r);vec3 n=vec3(p.x,p.y,z);
+ float a=T*uRot;mat3 ry=mat3(cos(a),0.,-sin(a),0.,1.,0.,sin(a),0.,cos(a));
+ vec3 q=ry*n;
+ vec3 w=q*2.2+uWarp*vec3(fbm(q*3.+T*.03),fbm(q*3.+7.1-T*.02),fbm(q*3.+3.7))*1.4;
+ float lat=asin(clamp(w.y/length(w),-1.,1.)),lon=atan(w.x,w.z);
+ vec2 g=vec2(lon,lat)*uCell/3.14159;
+ vec2 cell=floor(g);
+ vec2 cc=(cell+.5)*3.14159/uCell;
+ vec3 cp=vec3(cos(cc.y)*sin(cc.x),sin(cc.y),cos(cc.y)*cos(cc.x));
+ float land=mix(fbm(cp*1.6),fbm(normalize(w)*1.6),uSoft);
+ float lit=dot(n,normalize(vec3(-.5,.4,.8)))*.55+.55;
+ vec3 ocean=vec3(.03,.05,.06)*lit;
+ if(land<.5)return ocean;
+ float v=mix(h2(cell),fbm(w*6.),uSoft*.85);
+ int s=v<.3?1:v<.55?0:v<.7?2:v<.82?3:4;
+ vec3 col=pal(s);
+ if(s==2||s==3){
+  float ph=h2(cell+3.)*uDesync;
+  float on=step(.5,fract(T*uHz+ph));
+  if(uHatch>.5){float hz=step(.5,fract((gl_FragCoord.x+gl_FragCoord.y)/7.));on=hz;}
+  col=mix(col,s==2?pal(1):pal(0),on);
+ }
+ if(s==4){vec2 f=fract(g);col*=.9+.1*step(.08,min(f.x,f.y));}
+ else col*=.85+.3*fbm(w*14.)*uSoft;
+ return col*lit;}
+float bayer(vec2 p){p=mod(floor(p),4.);
+ float m=p.x==0.?(p.y==0.?0.:p.y==1.?12.:p.y==2.?3.:15.):p.x==1.?(p.y==0.?8.:p.y==1.?4.:p.y==2.?11.:7.):p.x==2.?(p.y==0.?2.:p.y==1.?14.:p.y==2.?1.:13.):(p.y==0.?10.:p.y==1.?6.:p.y==2.?9.:5.);
+ return m/16.;}
+void main(){
+ vec2 f=gl_FragCoord.xy;
+ float band=floor(f.y/(R.y*.028));
+ float tk=floor(T*2.);
+ if(h1(band*1.7+tk*13.1)<uGlitch*.35)f.x+=(h1(band+tk)-.5)*R.x*.12*uGlitch;
+ vec2 p=(f-.5*R)/min(R.x,R.y)*2.25;
+ vec2 o=vec2(uRgb,0.);
+ vec3 c=vec3(scene(p+o).r,scene(p).g,scene(p-o).b);
+ c+=(h2(gl_FragCoord.xy+fract(T)*91.)-.5)*uGrain;
+ float lv=mix(64.,3.,uDither);
+ c=floor(c*lv+bayer(gl_FragCoord.xy)*step(.01,uDither))/lv;
+ gl_FragColor=vec4(c,1.);}`;
+const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));return o};
+const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,vs));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(pr);gl.useProgram(pr);
+gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+const al=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(al);gl.vertexAttribPointer(al,2,gl.FLOAT,false,0,0);
+const U={};['R','T','uCell','uHz','uDesync','uWarp','uSoft','uGlitch','uRgb','uDither','uGrain','uWarm','uGlow','uRot','uHatch'].forEach(n=>U[n]=gl.getUniformLocation(pr,n));
+const size=()=>{const d=Math.min(devicePixelRatio||1,1.5);cv.width=Math.round(cv.clientWidth*d);cv.height=Math.round(cv.clientHeight*d);gl.viewport(0,0,cv.width,cv.height)};
+const ro=new ResizeObserver(size);ro.observe(cv);size();
+let t=7,last=performance.now();
+const frame=now=>{const dt=Math.min((now-last)/1000,.1);last=now;if(running)t+=dt;
+ gl.uniform2f(U.R,cv.width,cv.height);gl.uniform1f(U.T,t);
+ gl.uniform1f(U.uCell,val.cell);gl.uniform1f(U.uHz,val.hz);gl.uniform1f(U.uDesync,val.desync);gl.uniform1f(U.uWarp,val.warp);gl.uniform1f(U.uSoft,val.soft);
+ gl.uniform1f(U.uGlitch,running?val.glitch:0);gl.uniform1f(U.uRgb,val.rgb);gl.uniform1f(U.uDither,val.dither);gl.uniform1f(U.uGrain,val.grain);gl.uniform1f(U.uWarm,val.warm);
+ gl.uniform1f(U.uGlow,val.glow);gl.uniform1f(U.uRot,val.rot);gl.uniform1f(U.uHatch,running?0:1);
+ gl.drawArrays(gl.TRIANGLES,0,3);requestAnimationFrame(frame)};
+requestAnimationFrame(frame);
+}
+}
+</script>
+</body>
+</html>
