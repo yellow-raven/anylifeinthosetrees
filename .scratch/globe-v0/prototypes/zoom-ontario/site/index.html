@@ -22,6 +22,11 @@ button.q:hover,button.q:focus-visible{color:var(--ink)}
 #src{right:12px}#go{left:12px}
 #srcs{right:18px;bottom:60px;width:min(340px,calc(100vw - 36px));font-size:13px;color:var(--dim);text-align:right;display:none}
 #srcs.on{display:block}
+#dots{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);display:flex}
+#dots button{width:44px;height:44px;border:0;background:none;cursor:pointer;display:grid;place-items:center;padding:0}
+#dots button::after{content:"";width:8px;height:8px;border-radius:50%;border:1px solid var(--dim)}
+#dots button[aria-pressed=true]::after{background:var(--ink);border-color:var(--ink)}
+#hint{bottom:56px}
 #srcs p{margin:0 0 4px}
 </style>
 </head>
@@ -29,7 +34,8 @@ button.q:hover,button.q:focus-visible{color:var(--ink)}
 <canvas id="gl"></canvas>
 <div class="t proto">Throwaway prototype</div>
 <div class="t" id="tip"></div>
-<div class="t" id="hint">Scroll or pinch to go down · drag to turn · hover to see the pixels</div>
+<div class="t" id="hint">Scroll or pinch to go down · drag to turn · hover to read</div>
+<nav id="dots" aria-label="Hover style"></nav>
 <button class="q" id="go">Southern Ontario, 30 m</button>
 <button class="q" id="src" aria-expanded="false">Sources</button>
 <div class="t" id="srcs">
@@ -40,6 +46,12 @@ button.q:hover,button.q:focus-visible{color:var(--ink)}
 <script>
 {
 const $ = id => document.getElementById(id);
+const VARS = [['square', 'Hover shows the one square under the cursor'], ['lens', 'Hover shows a lens of squares'], ['text', 'Hover shows figures only']];
+let variant = Math.max(0, VARS.findIndex(v => v[0] === new URLSearchParams(location.search).get('variant')));
+$('dots').innerHTML = VARS.map((v, i) => `<button id="d${i}" aria-label="${v[1]}" title="${v[1]}" aria-pressed="${i === variant}"></button>`).join('');
+const setVar = i => { variant = i; VARS.forEach((_, k) => $('d' + k).setAttribute('aria-pressed', k === i)); const u = new URL(location.href); u.searchParams.set('variant', VARS[i][0]); history.replaceState(null, '', u); };
+VARS.forEach((_, i) => $('d' + i).addEventListener('click', () => setVar(i)));
+addEventListener('keydown', e => { if (e.key >= '1' && e.key <= '3') setVar(+e.key - 1); });
 $('src').addEventListener('click', () => { const on = $('srcs').classList.toggle('on'); $('src').setAttribute('aria-expanded', on); });
 
 // The chosen look (shader-knobs "Chosen look")
@@ -61,7 +73,7 @@ const vs = `#version 300 es
 in vec2 a;void main(){gl_Position=vec4(a,0.,1.);}`;
 const fs = `#version 300 es
 precision highp float;
-uniform vec2 R,uC,uM;uniform float T,uS,uL,uHz,uDesync,uWarp,uSoft,uRgb,uDither,uGrain,uGlow,uReady,uGReady,uLens;
+uniform vec2 R,uC,uM;uniform vec4 uSq;uniform float uVar,T,uS,uL,uHz,uDesync,uWarp,uSoft,uRgb,uDither,uGrain,uGlow,uReady,uGReady,uLens;
 uniform vec4 uBox;
 uniform sampler2D uWorld,uFA,uFB,uGA,uGB;
 out vec4 o;
@@ -75,16 +87,17 @@ float fbm(vec3 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*n3(p);p*=2.03;a*=.5;
 float fb2(vec3 p){return .5*n3(p)+.25*n3(p*2.03)+.125;}
 const vec3 MOSS=vec3(.36,.56,.43),DARK=vec3(.22,.25,.23),HOT=vec3(.88,.45,.35),OCHRE=vec3(.79,.70,.35),OCEAN=vec3(.03,.05,.06),VOID=vec3(.11,.12,.12);
 float breath(float ph){return .5+.5*sin(2.*PI*(T*uHz+ph));}
-// noise that keeps the same size on screen at every zoom (octaves cross-fade, nothing jumps)
-float scr(vec3 w,float pxr,float px,float seed){
- float l=log2(1./(pxr*px)),q=floor(l),f=fract(l);
- vec3 o3=vec3(seed);
- return mix(fbm(w*exp2(q)+o3),fbm(w*exp2(q+1.)+o3),f);}
-vec3 scrv(vec3 w,float pxr,float px){
- float l=log2(1./(pxr*px)),q=floor(l),f=fract(l);
- vec3 a=vec3(fb2(w*exp2(q)+T*.008),fb2(w*exp2(q)+7.1-T*.006),fb2(w*exp2(q)+3.7));
- vec3 b=vec3(fb2(w*exp2(q+1.)+T*.008),fb2(w*exp2(q+1.)+7.1-T*.006),fb2(w*exp2(q+1.)+3.7));
- return mix(a,b,f)-.5;}
+// noise fixed to the ground: several octaves at once, each fading in as it grows past a few pixels and out as it outgrows the screen
+float band(vec3 w,float pxr,float px,float seed,float dw){
+ float s=0.,ws=0.;
+ for(int i=0;i<24;i++){
+  float f=6.*exp2(float(i));float t=log2(1./(f*pxr*px));
+  if(t>2.6)continue; if(t<-2.6)break;
+  float g=exp(-t*t*.5);
+  vec3 p=w*f+seed;
+  if(dw>0.)p+=dw*(vec3(n3(p*.5+3.1),n3(p*.5+7.7),n3(p*.5+1.3))-.5)*2.;
+  s+=g*n3(p);ws+=g;}
+ return ws>0.?s/ws:.5;}
 vec2 boxUV(float lon,float lat){float my=log(tan(PI/4.+lat/2.));return vec2((lon-uBox.x)/(uBox.y-uBox.x),(uBox.w-my)/(uBox.w-uBox.z));}
 float boxMask(vec2 bu){float d=min(min(bu.x,1.-bu.x),min(bu.y,1.-bu.y));return step(0.,d)*smoothstep(0.,.12,d+(fbm(vec3(bu*2.6,1.))-.5)*.45)*uReady;}
 // what the maps say about the ground around (lon,lat) at a footprint of 'size' radians: lo, hi, mean, canopy-not-counted; w = 1 if measured
@@ -107,7 +120,7 @@ vec4 measure(float lon,float lat,float size,out float has){
  return m;}
 // the organic surface
 vec3 organic(vec3 w,vec2 fc,float pxr){
- vec3 ww=normalize(w+scrv(w,pxr,70.)*pxr*24.*uWarp);
+ vec3 ww=w;
  float lat=asin(clamp(ww.y,-1.,1.)),lon=atan(ww.x,ww.z);
  vec2 uv=vec2(lon/(2.*PI)+.5,.5-lat/PI);
  vec4 c=texture(uWorld,uv);
@@ -119,17 +132,17 @@ vec3 organic(vec3 w,vec2 fc,float pxr){
  if(has<.5&&fao<.5)return VOID;
  if(fao>0.&&!none){m=mix(m,vec4(share,share,share,0.),fao);}
  if(fao>.5&&none)return VOID;
- float v=scr(ww,pxr,36.,0.),vn=smoothstep(.3,.7,v);
- float ph=scr(ww,pxr,90.,5.)*uDesync*3.;
+ float v=band(ww,pxr,36.,0.,uWarp*.9),vn=smoothstep(.32,.68,v);
+ float ph=band(ww,pxr,120.,5.,0.)*uDesync*3.;
  float k=.5+(breath(ph)-.5)*mix(1.,.35,smoothstep(3.,8.,uL));
  vec3 col;
  if(vn<m.x-.07*fao)col=MOSS;
  else if(vn<m.x)col=mix(MOSS,OCHRE,k);              // the FAO number's margin (only from afar)
- else if(vn<m.y){float t2=scr(ww,pxr,7.,3.);col=t2<.5?MOSS*.9:DARK*1.1;if(abs(t2-.5)<.07)col=mix(OCHRE,col,k*.6);}  // between the most and least generous map: unsettled ground
+ else if(vn<m.y){float t2=band(ww,pxr,7.,3.,0.);col=t2<.5?MOSS*.9:DARK*1.1;if(abs(t2-.5)<.07)col=mix(OCHRE,col,k*.6);}  // between the most and least generous map: unsettled ground
  else if(vn<m.y+m.w*1.3)col=mix(HOT,DARK,k*.5);     // canopy the land cover maps do not count
  else if(vn<m.y+.06*fao)col=mix(DARK,HOT,k);
  else col=DARK;
- col*=.85+.3*scr(ww,pxr,14.,9.)*uSoft;
+ col*=.85+.3*band(ww,pxr,14.,9.,0.)*uSoft;
  // borders, only from afar
  if(fao>0.){
   vec2 e=vec2(pxr*1.2/max(cos(lat),.05)/(2.*PI),pxr*1.2/PI);
@@ -171,8 +184,16 @@ vec3 scene(vec2 p,vec2 fc){
  vec3 w=vec3(a.x*co+a.z*so,a.y,-a.x*so+a.z*co);
  float lit=mix(dot(n,normalize(vec3(-.5,.4,.8)))*.55+.55,1.,smoothstep(1.5,3.5,uL));
  float pxr=2.25/(min(R.x,R.y)*uS);
- float d=length(fc-uM)/uLens+(fbm(vec3(fc*.025,T*.05))-.5)*.3;
- float lens=step(h2(floor(fc/3.)+31.),1.-smoothstep(.8,1.,d));
+ float lens=0.;
+ if(uVar>.5&&uVar<1.5){float d=length(fc-uM)/uLens+(fbm(vec3(fc*.025,T*.05))-.5)*.3;lens=step(h2(floor(fc/3.)+31.),1.-smoothstep(.8,1.,d));}
+ else if(uVar<.5&&uSq.x<uSq.y){
+  // only the one square under the cursor (its edges come from the page)
+  float la=asin(clamp(w.y,-1.,1.)),lo=atan(w.x,w.z);
+  lens=step(uSq.x,la)*step(la,uSq.y)*step(uSq.z,lo)*step(lo,uSq.w);
+  if(lens>.5){float fx=(lo-uSq.z)/(uSq.w-uSq.z),fy=(la-uSq.x)/(uSq.y-uSq.x);
+   float px=2.25/(min(R.x,R.y)*uS),ex=px*1.5/((uSq.w-uSq.z)*cos(la)),ey=px*1.5/(uSq.y-uSq.x);
+   if(min(fx,1.-fx)<ex||min(fy,1.-fy)<ey)return vec3(.86,.9,.84)*lit;}
+ }
  vec3 col=lens>.5?squares(w):organic(w,fc,pxr);
  return col*lit;}
 float bayer(vec2 p){p=mod(floor(p),4.);
@@ -192,7 +213,7 @@ const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.c
 const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr); gl.useProgram(pr);
 gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,3,-1,-1,3]), gl.STATIC_DRAW);
 const al = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(al); gl.vertexAttribPointer(al, 2, gl.FLOAT, false, 0, 0);
-const U = {}; ['R','uC','uM','T','uS','uL','uHz','uDesync','uWarp','uSoft','uRgb','uDither','uGrain','uGlow','uReady','uGReady','uLens','uBox','uWorld','uFA','uFB','uGA','uGB'].forEach(n => U[n] = gl.getUniformLocation(pr, n));
+const U = {}; ['uSq','uVar','R','uC','uM','T','uS','uL','uHz','uDesync','uWarp','uSoft','uRgb','uDither','uGrain','uGlow','uReady','uGReady','uLens','uBox','uWorld','uFA','uFB','uGA','uGB'].forEach(n => U[n] = gl.getUniformLocation(pr, n));
 
 const tex = (unit, src, mode) => {
   const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
@@ -265,6 +286,13 @@ const country = (lon, lat) => {
 };
 const inBox = (lon, lat) => lon / RAD > BOX.w && lon / RAD < BOX.e && lat / RAD > BOX.s && lat / RAD < BOX.n;
 // the square under the cursor (same grid as the shader) and what the maps say inside it
+const sqBounds = (lon, lat) => {
+  const cs0 = .06 / 2 ** Math.floor(L);
+  const centre = cs => { const latc = (Math.floor(lat / cs) + .5) * cs, cosc = Math.max(Math.cos(latc), .02); const cj = Math.floor(lon * cosc / cs); return {cs, latA: latc - cs / 2, latB: latc + cs / 2, lonA: cj * cs / cosc, lonB: (cj + 1) * cs / cosc, latc, lonc: (cj + .5) * cs / cosc}; };
+  let q = centre(Math.max(cs0, GPX));
+  if (cs0 < GPX && ready && inBox(q.lonc, q.latc)) q = centre(Math.max(cs0, DPX));
+  return q;
+};
 const square = (lon, lat) => {
   const cs0 = .06 / 2 ** Math.floor(L);
   let cs = Math.max(cs0, GPX);
@@ -319,7 +347,7 @@ const read = () => {
   }
   if (!head) { tip.style.opacity = 0; return; }
   tip.innerHTML = '<b></b><span></span>'; tip.firstChild.textContent = head; tip.lastChild.textContent = sub;
-  const lr = 150;
+  const lr = variant === 1 ? 150 : 30;
   const x = Math.max(8, Math.min(mouse[0] - 150, innerWidth - 330)), y = mouse[1] + lr + 4 < innerHeight - 80 ? mouse[1] + lr + 4 : mouse[1] - lr - 70;
   tip.style.transform = `translate(${x}px,${y}px)`; tip.style.opacity = 1;
 };
@@ -336,7 +364,10 @@ const frame = now => {
   if (now - dragAt > 2500 && L < .8 && !mouse && !reduce && !fly) lon0 += LOOK.rot * dt * 6;
   gl.uniform2f(U.R, cv.width, cv.height); gl.uniform1f(U.T, t); gl.uniform2f(U.uC, lon0, lat0);
   gl.uniform2f(U.uM, mouse ? mouse[0] * Q() : -1e5, mouse ? (cv.clientHeight - mouse[1]) * Q() : -1e5); gl.uniform1f(U.uLens, 150 * Q());
-  gl.uniform1f(U.uS, S()); gl.uniform1f(U.uL, L);
+  let sq = [1, 0, 0, 0];
+  if (mouse && variant === 0) { const w = toSphere(mouse[0], mouse[1]); if (w) { const [lo, la] = ll(w); const b = sqBounds(lo, la); sq = [b.latA, b.latB, b.lonA, b.lonB]; } }
+  gl.uniform4f(U.uSq, ...sq);
+  gl.uniform1f(U.uS, S()); gl.uniform1f(U.uVar, variant); gl.uniform1f(U.uL, L);
   gl.uniform1f(U.uHz, reduce ? 0 : LOOK.hz); gl.uniform1f(U.uDesync, LOOK.desync);
   gl.uniform1f(U.uWarp, reduce ? 0 : LOOK.warp); gl.uniform1f(U.uSoft, LOOK.soft); gl.uniform1f(U.uRgb, LOOK.rgb);
   gl.uniform1f(U.uDither, LOOK.dither); gl.uniform1f(U.uGrain, LOOK.grain); gl.uniform1f(U.uGlow, LOOK.glow);
