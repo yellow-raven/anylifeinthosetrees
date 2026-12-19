@@ -5,7 +5,7 @@ farthest zoom shows countries and the borders dissolve as you zoom in?
 
 Live page: https://claude.ai/artifact/M4vvNa8FR4Zvn7ycpG29H9 (variants via the three dots, keys 1-3, or `?variant=breath|sediment|fault`).
 
-Version 2 (current): one full-screen WebGL shader in the chosen look (shader-knobs.html "Chosen look"), no map library, no panels.
+Version 3 (current): the shader-knobs globe look at every zoom (warped moss, salmon and ochre flecks, grain); each spot shows moss in proportion to its forest fraction, whose source sharpens with zoom (FAO country share → Hansen ~1 km → six maps at 30 m). Exact figures only on hover. Version 2 (dark, narrated stages, variant dots) and version 1 (MapLibre with panels) are in git history.
 Version 1 (MapLibre, panels, boxes) is in git history; dropped because it lost the feeling of the globe.
 
 Run locally:

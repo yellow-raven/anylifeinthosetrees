@@ -10,9 +10,9 @@ dr, dg, db = ImageDraw.Draw(r), ImageDraw.Draw(g), ImageDraw.Draw(b)
 xy = lambda ring: [((x + 180) / 360 * Wd, (90 - y) / 180 * Hd) for x, y in ring]
 def polys(geom):
     return [geom['coordinates']] if geom['type'] == 'Polygon' else geom['coordinates']
-random.seed(4)
+names = [None]
 for f in json.load(open(os.path.join(HERE, 'site/countries.json')))['features']:
-    s = f['properties']['forest']; cid = random.randint(1, 254)
+    s = f['properties']['forest']; cid = len(names); names.append([f['properties']['name'], s])
     for poly in polys(f['geometry']):
         for i, ring in enumerate(poly):
             fill = i == 0
@@ -23,4 +23,5 @@ for f in json.load(open(os.path.join(HERE, '.cache/ne_50m_lakes.geojson')))['fea
     for poly in polys(f['geometry']):
         dg.polygon(xy(poly[0]), fill=0)
 Image.merge('RGB', (r, g, b)).save(os.path.join(HERE, 'site/world.png'), optimize=True)
-print('ok')
+json.dump(names, open(os.path.join(HERE, 'site/countries-index.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
+print('ok', len(names))
