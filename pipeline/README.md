@@ -55,6 +55,9 @@ States 5 and 6 are not in the spec's table. They cover the two cases the table l
 
 - **Meta's 10 m derivative gives a mean height**, while v1 gave the 95th percentile. Take a cell where 20 % of the ground is under 20 m crowns: its mean height is 4 m, so thresholding the mean at 5 m would call it treeless. The pipeline reads the 1 m tiles and measures cover directly.
 - **Meta writes water and bare ground as 0 m, not no-data.** Every 1 m pixel counts towards the share. If the zeros were dropped as no-data, a tree-lined bank would read as 100 % cover.
+- **255 is the fill value, not a height.** Fill pixels are left out of the share, as the prototype did for the 10 m tiles. A cell with no canopy data at all stops the build instead of reading as 255 m trees.
+
+The build runs these same rule functions (`canopy_cover_share`, `meets_tree_thresholds`, `fao_forest`, `cell_states`). Only the step that averages 1 m pixels into cells is swapped: the tests use a block mean, the build an average reprojection onto the 10 m grid.
 
 ## Grid unit: 10 m
 
@@ -76,6 +79,7 @@ The grid sits in the site's UTM zone (EPSG:32617 for Toronto), snapped to 10 m, 
 | `cells.png` | RGBA, one pixel per cell. **R** state code (table above). **G** flags: bit 0 FAO forest, 1 WorldCover trees, 2 canopy ≥ 5 m over > 10 %, 3 water, 4 inside the boundary, 5 Hansen tree cover 2000 ≥ 10 %, bits 6–7 land use (0 forest, 1 plantation, 2 urban, 3 agriculture). **B** Hansen loss year (0 none, 1–23 = 2001–2023), kept for the clearcut state. **A** always 255. |
 | `layer-*.png` | One 8-bit greyscale texture per layer, 0 or 255 per cell: `inside`, `fao-forest`, `satellite-trees`, `canopy-5m-over-10pct`, `land-use-excluded`, `water`, `hansen-cover-2000`, `hansen-loss`. Cells outside the boundary are 0. The GPU's mipmaps then give "% of this square" at any zoom; divide by the `inside` mip for the share of the site. |
 | `summary.json` | Grid placement. Hectares per state. Tree cells (WorldCover trees inside the boundary, water excluded) with the share and hectares **erased** and **counted** (Agree: forest + Counted by rule). Hectares meeting FAO's tree thresholds and how many of those are excluded by use. Hansen loss by year. Canopy imagery dates. Every source URL read. |
+| `worldcover-class.png` | 8-bit greyscale: the WorldCover 2021 class code per cell (10 tree cover, 20 shrubland, 30 grassland, 40 cropland, 50 built-up, 60 bare, 70 snow and ice, 80 water, 90 herbaceous wetland, 95 mangroves, 100 moss and lichen), 0 outside the boundary. |
 | `quicklook.png` | The cell states at 4× with a legend, for checking by eye. |
 
 **Decoding the textures:** every PNG is lossless and carries no colour profile (no `iCCP`, `sRGB`, `gAMA` or `cHRM` chunk). The bytes are data, not colours, so decode them with colour conversion off. In WebGL, set `UNPACK_COLORSPACE_CONVERSION_WEBGL` to `NONE` and `UNPACK_PREMULTIPLY_ALPHA_WEBGL` to `false`; with `createImageBitmap`, pass `colorSpaceConversion: "none"` and `premultiplyAlpha: "none"`. Sample `cells.png` with `NEAREST` filtering, because its channels are codes and bits, not intensities.

@@ -10,26 +10,33 @@ import numpy as np
 
 TALL_M = 5          # FAO height threshold, metres
 COVER_SHARE = 0.10  # FAO canopy cover threshold, strictly above
+CHM_FILL = 255      # canopy-height fill value (no data); 0 m is real ground or water
 
 
 def block_mean(block: int) -> Callable[[np.ndarray], np.ndarray]:
     """Average aligned block x block squares: the cell value for pixels that nest exactly."""
     def to_cells(a: np.ndarray) -> np.ndarray:
         h, w = a.shape[0] // block, a.shape[1] // block
-        return a[:h * block, :w * block].reshape(h, block, w, block).mean(axis=(1, 3))
+        return np.nanmean(a[:h * block, :w * block].reshape(h, block, w, block), axis=(1, 3))
     return to_cells
 
 
 def canopy_cover_share(heights_1m: np.ndarray, to_cells: Callable[[np.ndarray], np.ndarray]) -> np.ndarray:
     """Share of each cell's ground under canopy of at least 5 m, from 1 m canopy heights.
 
-    Every 1 m pixel counts, including 0 m (Meta writes water and bare ground as 0 m, not
-    no-data). Never feed this a 10 m mean-height product: a mean blends height and cover.
-    `to_cells` averages the 0/1 mask onto the cell grid (a block mean, or a reprojection
-    with average resampling).
+    Every 1 m pixel with data counts, including 0 m (Meta writes water and bare ground as
+    0 m, not no-data); fill pixels (255) are NaN and left out. Never feed this a 10 m
+    mean-height product: a mean blends height and cover. `to_cells` averages the 0/1/NaN
+    mask onto the cell grid, ignoring NaN (a block mean, or a reprojection with average
+    resampling).
     """
-    tall = (heights_1m >= TALL_M).astype(np.float32)
+    tall = np.where(heights_1m == CHM_FILL, np.nan, heights_1m >= TALL_M).astype(np.float32)
     return to_cells(tall)
+
+
+def meets_tree_thresholds(cover_share: np.ndarray) -> np.ndarray:
+    """Height and cover test: canopy of at least 5 m over more than 10 % of the cell."""
+    return cover_share > COVER_SHARE
 
 
 class LandUse:
@@ -46,7 +53,7 @@ def fao_forest(cover_share: np.ndarray, land_use: str) -> np.ndarray:
     """FAO verdict per cell from the height and cover share and the site's land use."""
     if land_use not in LandUse.ALL:
         raise ValueError(f"unknown land use {land_use!r}; one of {LandUse.ALL}")
-    meets = cover_share > COVER_SHARE
+    meets = meets_tree_thresholds(cover_share)
     if land_use in LandUse.EXCLUDED:
         return np.zeros_like(meets)
     return meets

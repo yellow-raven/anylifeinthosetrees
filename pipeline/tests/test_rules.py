@@ -90,3 +90,11 @@ def test_plantation_trees_are_counted_by_rule():
     assert cell_states(SHARE, SAT, LandUse.PLANTATION).tolist() == [[
         State.COUNTED_BY_RULE, State.FAO_FOREST_SATELLITE_NO_TREES,
         State.SATELLITE_TREES_BELOW_THRESHOLDS, State.AGREE_NOT_FOREST]]
+
+
+def test_fill_value_255_is_no_data_not_tall_canopy():
+    # A tile edge: half the block is fill (255). The share is over the pixels that have data.
+    heights = np.zeros((10, 10), np.uint8)
+    heights[:, 5:] = 255
+    heights[:, :1] = 12  # 10 of the 50 real pixels are tall
+    assert canopy_cover_share(heights, block_mean(10))[0, 0] == 0.2

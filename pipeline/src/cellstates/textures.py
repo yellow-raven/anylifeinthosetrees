@@ -47,8 +47,7 @@ def pack_cells(state, layers, loss_year, land_use) -> np.ndarray:
                      ("hansen-cover-2000", FLAG_HANSEN_COVER_2000)]:
         flags |= layers[key].astype(np.uint8) * bit
     flags |= np.where(layers["inside"], LAND_USE_CODE[land_use] << LAND_USE_SHIFT, 0).astype(np.uint8)
-    loss = np.where(layers["inside"], loss_year, 0).astype(np.uint8)
-    return np.dstack([state.astype(np.uint8), flags, loss, np.full(state.shape, 255, np.uint8)])
+    return np.dstack([state.astype(np.uint8), flags, loss_year, np.full(state.shape, 255, np.uint8)])
 
 
 def quicklook(state, water) -> Image.Image:
@@ -73,10 +72,11 @@ def quicklook(state, water) -> Image.Image:
     return canvas
 
 
-def write_outputs(site_dir: Path, state, layers, loss_year, land_use, summary) -> None:
+def write_outputs(site_dir: Path, state, layers, loss_year, worldcover_class, land_use, summary) -> None:
     site_dir.mkdir(parents=True, exist_ok=True)
     save_png(site_dir / "cells.png", pack_cells(state, layers, loss_year, land_use), "RGBA")
     for name, mask in layers.items():
         save_png(site_dir / f"layer-{name}.png", mask.astype(np.uint8) * 255, "L")
+    save_png(site_dir / "worldcover-class.png", worldcover_class, "L")
     quicklook(state, layers["water"]).save(site_dir / "quicklook.png", format="PNG")
     (site_dir / "summary.json").write_text(json.dumps(summary, indent=1, ensure_ascii=False) + "\n")

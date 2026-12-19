@@ -96,6 +96,7 @@ def test_textures_are_lossless_pngs_without_colour_profile(tmp_path, sources):
     build_site(site_geojson(tmp_path), LandUse.URBAN, out, sources, tmp_path / "cache")
     site = out / "test-site"
     expected = {"cells.png", "quicklook.png", "summary.json"} | {
+        "worldcover-class.png"} | {
         f"layer-{n}.png" for n in ["inside", "fao-forest", "satellite-trees", "canopy-5m-over-10pct",
                                    "land-use-excluded", "water", "hansen-cover-2000", "hansen-loss"]}
     assert {p.name for p in site.iterdir()} == expected
@@ -121,3 +122,30 @@ def test_summary_lists_the_canopy_imagery_dates_over_the_site(tmp_path, sources)
     out = tmp_path / "out"
     build_site(site_geojson(tmp_path), LandUse.URBAN, out, sources, tmp_path / "cache")
     assert read_summary(out)["canopy_imagery_dates"] == ["2018-07-10"]
+
+
+def test_canopy_fill_value_is_no_data_in_the_build(tmp_path, sources, write_geotiff):
+    # A canopy tile that is all fill (255) over the site has no data there: the build must
+    # refuse, not read 255 as 255 m trees.
+    (cx,), (cy,) = transform("EPSG:4326", "EPSG:3857", [LON], [LAT])
+    res = 1.1943285669558463
+    fill = np.full((700, 700), 255, np.uint8)
+    sources.chm_1m = [write_geotiff("fill.tif", fill, crs="EPSG:3857", left=cx - 350 * res, top=cy + 350 * res, res=res)]
+    with pytest.raises(ValueError, match="canopy height does not cover"):
+        build_site(site_geojson(tmp_path), LandUse.URBAN, tmp_path / "out", sources, tmp_path / "cache")
+
+
+def test_worldcover_class_texture_keeps_the_satellite_land_cover(tmp_path, sources):
+    out = tmp_path / "out"
+    build_site(site_geojson(tmp_path), LandUse.URBAN, out, sources, tmp_path / "cache")
+    site = out / "test-site"
+    cls = np.array(Image.open(site / "worldcover-class.png"))
+    inside = np.array(Image.open(site / "layer-inside.png")) == 255
+    assert set(np.unique(cls[inside])) == {10}
+    assert (cls[~inside] == 0).all()
+
+
+def test_summary_records_every_source_read(tmp_path, sources):
+    out = tmp_path / "out"
+    build_site(site_geojson(tmp_path), LandUse.URBAN, out, sources, tmp_path / "cache")
+    assert set(read_summary(out)["sources"]) == {"chm_1m", "chm_metadata", "worldcover", "hansen_treecover2000", "hansen_lossyear"}

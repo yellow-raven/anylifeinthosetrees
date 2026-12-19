@@ -19,7 +19,7 @@ CHM = "https://dataforgood-fb-data.s3.amazonaws.com/forests/v2/global/dinov3_glo
 CHM_ZOOM = 10  # the 1 m tiles are keyed by zoom-10 quadkeys
 
 
-def _steps(lo, hi, size):
+def _tile_origins(lo, hi, size):
     start = math.floor(lo / size) * size
     return [start + i * size for i in range(int(math.floor(hi / size) - start / size) + 1)]
 
@@ -27,13 +27,13 @@ def _steps(lo, hi, size):
 def worldcover_tiles(w, s, e, n):
     """3 x 3 degree tiles named by their south-west corner, e.g. N42W081."""
     return [f"{'N' if lat >= 0 else 'S'}{abs(lat):02d}{'E' if lon >= 0 else 'W'}{abs(lon):03d}"
-            for lat in _steps(s, n, 3) for lon in _steps(w, e, 3)]
+            for lat in _tile_origins(s, n, 3) for lon in _tile_origins(w, e, 3)]
 
 
 def hansen_tiles(w, s, e, n):
     """10 x 10 degree tiles named by their north-west corner, e.g. 50N_080W."""
     return [f"{abs(top):02d}{'N' if top >= 0 else 'S'}_{abs(lon):03d}{'E' if lon >= 0 else 'W'}"
-            for top in [b + 10 for b in reversed(_steps(s, n, 10))] for lon in _steps(w, e, 10)]
+            for top in [b + 10 for b in reversed(_tile_origins(s, n, 10))] for lon in _tile_origins(w, e, 10)]
 
 
 def _tile_xy(lon, lat, z):
