@@ -19,7 +19,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;t
 .proto{right:18px;top:16px;font-size:13px;color:var(--dim)}
 button.q{position:fixed;bottom:12px;font:13px Inter,sans-serif;color:var(--dim);background:none;border:0;cursor:pointer;min-height:44px;padding:0 6px}
 button.q:hover,button.q:focus-visible{color:var(--ink)}
-#src{right:12px}#go{left:12px}
+#src{right:12px}
+#fly{position:fixed;left:6px;bottom:12px;display:flex;flex-wrap:wrap}#fly button.q{position:static}
 #srcs{right:18px;bottom:60px;width:min(340px,calc(100vw - 36px));font-size:13px;color:var(--dim);text-align:right;display:none}
 #srcs.on{display:block}
 #dots{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);display:flex}
@@ -36,12 +37,13 @@ button.q:hover,button.q:focus-visible{color:var(--ink)}
 <div class="t" id="tip"></div>
 <div class="t" id="hint">Scroll or pinch to go down · drag to turn · hover to read</div>
 <nav id="dots" aria-label="Hover style"></nav>
-<button class="q" id="go">Southern Ontario, 30 m</button>
+<nav id="fly" aria-label="Go to"><button class="q" id="go">Southern Ontario, 30 m</button><button class="q" id="rav">Toronto ravines</button></nav>
 <button class="q" id="src" aria-expanded="false">Sources</button>
 <div class="t" id="srcs">
 <p>Countries: Natural Earth. Forest share 2020: FAOSTAT Land Use.</p>
 <p>Everywhere, on a 0.1° grid read from each map's low-resolution copies: ESA WorldCover 2020 and 2021 (CC BY 4.0), Esri / Impact Observatory 2021 (CC BY 4.0), Meta and WRI canopy height v2 (CC BY 4.0).</p>
 <p>Southern Ontario, at 30 m: the same four plus Hansen et al. Global Forest Change v1.11 and GLAD Global Land Cover 2020.</p>
+<p>FAO’s verdict there is our reading, not FAO’s: Meta heights for trees over 5 m and 10 % cover, patches over 0.5 ha, land use from WorldCover built-up and cropland within 500 m, and Hansen loss since 2000 for cleared land still counted as forest.</p>
 </div>
 <script>
 {
@@ -75,7 +77,7 @@ const fs = `#version 300 es
 precision highp float;
 uniform vec2 R,uC,uM;uniform vec4 uSq;uniform float uVar,T,uS,uL,uHz,uDesync,uWarp,uSoft,uRgb,uDither,uGrain,uGlow,uReady,uGReady,uLens;
 uniform vec4 uBox;
-uniform sampler2D uWorld,uFA,uFB,uGA,uGB;
+uniform sampler2D uWorld,uFA,uFB,uGA,uGB,uFC;
 out vec4 o;
 const float PI=3.14159265,DPX=4.55e-6,GPX=1.745329e-3;
 float h3(vec3 p){p=mod(p,4096.);p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
@@ -85,7 +87,7 @@ float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
             mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
 float fbm(vec3 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*n3(p);p*=2.03;a*=.5;}return s;}
 float fb2(vec3 p){return .5*n3(p)+.25*n3(p*2.03)+.125;}
-const vec3 MOSS=vec3(.36,.56,.43),DARK=vec3(.22,.25,.23),HOT=vec3(.88,.45,.35),OCHRE=vec3(.79,.70,.35),OCEAN=vec3(.03,.05,.06),VOID=vec3(.11,.12,.12);
+const vec3 GHOST=vec3(.40,.56,.78),MOSS=vec3(.36,.56,.43),DARK=vec3(.22,.25,.23),HOT=vec3(.88,.45,.35),OCHRE=vec3(.79,.70,.35),OCEAN=vec3(.03,.05,.06),VOID=vec3(.11,.12,.12);
 float breath(float ph){return .5+.5*sin(2.*PI*(T*uHz+ph));}
 // noise fixed to the ground: several octaves at once, each fading in as it grows past a few pixels and out as it outgrows the screen
 float band(vec3 w,float pxr,float px,float seed,float dw){
@@ -101,7 +103,9 @@ float band(vec3 w,float pxr,float px,float seed,float dw){
 vec2 boxUV(float lon,float lat){float my=log(tan(PI/4.+lat/2.));return vec2((lon-uBox.x)/(uBox.y-uBox.x),(uBox.w-my)/(uBox.w-uBox.z));}
 float boxMask(vec2 bu){float d=min(min(bu.x,1.-bu.x),min(bu.y,1.-bu.y));return step(0.,d)*smoothstep(0.,.12,d+(fbm(vec3(bu*2.6,1.))-.5)*.45)*uReady;}
 // what the maps say about the ground around (lon,lat) at a footprint of 'size' radians: lo, hi, mean, canopy-not-counted; w = 1 if measured
-vec4 measure(float lon,float lat,float size,out float has){
+// vd: FAO's verdict inside the box: forest with trees, trees FAO does not count, FAO forest without trees; w = box weight
+vec4 measure(float lon,float lat,float size,out float has,out vec4 vd){
+ vd=vec4(0.);
  vec2 gu=vec2(lon/(2.*PI)+.5,.5-lat/PI);
  float gl=max(0.,log2(size/GPX));
  vec4 a=textureLod(uGA,gu,gl),b=textureLod(uGB,gu,gl);
@@ -114,7 +118,8 @@ vec4 measure(float lon,float lat,float size,out float has){
   vec4 fa=textureLod(uFA,bu,fl),fb=textureLod(uFB,bu,fl);
   float land=max(fa.a,.001);vec3 f1=fa.rgb/land,f2=fb.rgb/land;
   vec4 mf=vec4(min(min(min(f1.r,f1.g),min(f1.b,f2.r)),min(f2.g,f2.b)),max(max(max(f1.r,f1.g),max(f1.b,f2.r)),max(f2.g,f2.b)),(f1.r+f1.g+f1.b+f2.r+f2.g+f2.b)/6.,fb.a/land);
-  if(fa.a<.05){mf=bm>.5?vec4(-1.):m;}
+  vec4 fv=textureLod(uFC,bu,fl);vd=vec4(fv.rgb/max(fv.a,.001),bm);
+  if(fa.a<.05){mf=bm>.5?vec4(-1.):m;vd.w=0.;}
   m=mix(m,mf,bm);has=max(has,bm);
  }
  return m;}
@@ -124,7 +129,7 @@ vec3 organic(vec3 w,vec2 fc,float pxr){
  float lat=asin(clamp(ww.y,-1.,1.)),lon=atan(ww.x,ww.z);
  vec2 uv=vec2(lon/(2.*PI)+.5,.5-lat/PI);
  vec4 c=texture(uWorld,uv);
- float has;vec4 m=measure(lon,lat,pxr*2.,has);
+ float has;vec4 vd;vec4 m=measure(lon,lat,pxr*2.,has,vd);
  if(c.g<.5&&(has<.5||m.x<0.))return OCEAN;
  if(m.x<0.)return OCEAN;
  float fao=1.-smoothstep(.5,1.4,uL);
@@ -150,6 +155,18 @@ vec3 organic(vec3 w,vec2 fc,float pxr){
   float bd=max(max(step(.002,abs(e1.b-c.b))*step(.5,e1.g),step(.002,abs(e2.b-c.b))*step(.5,e2.g)),max(step(.002,abs(e3.b-c.b))*step(.5,e3.g),step(.002,abs(e4.b-c.b))*step(.5,e4.g)));
   col=mix(col,OCEAN,bd*step(.5,c.g)*step(h2(floor(fc/2.)+3.),fao)*.7);
  }
+ // near the ground in the box: FAO's verdict instead of the maps' agreement
+ float vw=vd.w*(1.-fao);
+ if(vw>0.){
+  float F=vd.x,N=vd.y,G=vd.z;vec3 nc;
+  if(vn<F)nc=MOSS;                                         // trees, and FAO counts them as forest
+  else if(vn<F+N)nc=mix(HOT,DARK,k*.5);                    // trees FAO does not count (city, farm, too small)
+  else if(vn<F+N+G){float g=band(ww,pxr,2.5,13.,0.);nc=g>.5?mix(DARK,GHOST,.55+.25*k):DARK*.8;}  // FAO forest with no trees: a ghost of moss
+  else if(vn<max(m.y,F+N+G)){float t2=band(ww,pxr,7.,3.,0.);nc=t2<.5?DARK*1.15:DARK*.95;if(abs(t2-.5)<.06)nc=mix(OCHRE,nc,.35+k*.4);}  // some map sees trees: faint unsettled ground
+  else nc=DARK;
+  nc*=.85+.3*band(ww,pxr,14.,9.,0.)*uSoft;
+  col=mix(col,nc,vw);
+ }
  return col;}
 // the lens: hard squares, exact geography
 vec3 squares(vec3 w){
@@ -162,7 +179,7 @@ vec3 squares(vec3 w){
  float cosc=max(cos(latc),.02);
  vec2 cid=vec2(floor(lon*cosc/cs),floor(lat/cs)),cf=vec2(fract(lon*cosc/cs),fract(lat/cs));
  vec4 c=texture(uWorld,vec2(lonc/(2.*PI)+.5,.5-latc/PI));
- float has;vec4 m=measure(lonc,latc,cs,has);
+ float has;vec4 vd;vec4 m=measure(lonc,latc,cs,has,vd);
  vec3 col;
  if(m.x<0.||(has<.5&&c.g<.5))col=OCEAN;
  else if(has<.5)col=VOID;
@@ -171,6 +188,11 @@ vec3 squares(vec3 w){
   col=mix(DARK*.8,MOSS*1.08,smoothstep(.05,.65,m.z));
   col=mix(col,OCHRE,smoothstep(.1,1.,m.y-m.x)*(.4+.15*k));
   col=mix(col,HOT,min(1.,m.w*1.6)*(.55+.2*k));
+  if(vd.w>.5){
+   float F=vd.x,N=vd.y,G=vd.z,rest=max(0.,1.-F-N-G);
+   col=MOSS*1.08*F+mix(HOT,DARK,.25*k)*N+mix(DARK,GHOST,.7)*G+DARK*.8*rest;
+   col=mix(col,OCHRE,smoothstep(.1,1.,m.y-m.x)*rest*.35);
+  }
   col*=.92+.16*h2(cid+21.);
  }
  return col*(.6+.4*step(.06,min(cf.x,cf.y)));}
@@ -213,7 +235,7 @@ const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.c
 const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr); gl.useProgram(pr);
 gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,3,-1,-1,3]), gl.STATIC_DRAW);
 const al = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(al); gl.vertexAttribPointer(al, 2, gl.FLOAT, false, 0, 0);
-const U = {}; ['uSq','uVar','R','uC','uM','T','uS','uL','uHz','uDesync','uWarp','uSoft','uRgb','uDither','uGrain','uGlow','uReady','uGReady','uLens','uBox','uWorld','uFA','uFB','uGA','uGB'].forEach(n => U[n] = gl.getUniformLocation(pr, n));
+const U = {}; ['uSq','uVar','R','uC','uM','T','uS','uL','uHz','uDesync','uWarp','uSoft','uRgb','uDither','uGrain','uGlow','uReady','uGReady','uLens','uBox','uWorld','uFA','uFB','uGA','uGB','uFC'].forEach(n => U[n] = gl.getUniformLocation(pr, n));
 
 const tex = (unit, src, mode) => {
   const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
@@ -226,13 +248,13 @@ const tex = (unit, src, mode) => {
 };
 const load = f => fetch(new URL(f, location.href)).then(r => r.blob()).then(b => createImageBitmap(b, {colorSpaceConversion:'none', premultiplyAlpha:'none'}));
 const pixels = (bmp, w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', {willReadFrequently:true}); x.imageSmoothingEnabled = false; x.drawImage(bmp, 0, 0, w, h); return x.getImageData(0, 0, w, h).data; };
-for (let i = 0; i < 5; i++) tex(i);
-['uWorld','uFA','uFB','uGA','uGB'].forEach((n, i) => gl.uniform1i(U[n], i));
-let ready = 0, readyAt = 0, gReady = 0, gAt = 0, data = null, world = null, gA = null, gB = null, names = [];
+for (let i = 0; i < 6; i++) tex(i);
+['uWorld','uFA','uFB','uGA','uGB','uFC'].forEach((n, i) => gl.uniform1i(U[n], i));
+let ready = 0, readyAt = 0, gReady = 0, gAt = 0, data = null, vdat = null, world = null, gA = null, gB = null, names = [];
 fetch(new URL('countries-index.json', location.href)).then(r => r.json()).then(j => names = j);
 load('world.png').then(b => { tex(0, b, 'lin'); world = pixels(b, 2048, 1024); });
 Promise.all([load('globalA.png'), load('globalB.png')]).then(([a, b]) => { tex(3, a, 'mip'); tex(4, b, 'mip'); gA = pixels(a, GW, GH); gB = pixels(b, GW, GH); gReady = 1; gAt = performance.now(); });
-Promise.all([load('fracA.png'), load('fracB.png'), load('data.png')]).then(([a, b, d]) => { tex(1, a, 'mip'); tex(2, b, 'mip'); data = pixels(d, d.width, d.height); ready = 1; readyAt = performance.now(); });
+Promise.all([load('fracA.png'), load('fracB.png'), load('data.png'), load('fracC.png'), load('verdict.png')]).then(([a, b, d, c, v]) => { tex(1, a, 'mip'); tex(2, b, 'mip'); tex(5, c, 'mip'); data = pixels(d, d.width, d.height); vdat = pixels(v, v.width, v.height); ready = 1; readyAt = performance.now(); });
 
 // camera
 let lon0 = -95 * RAD, lat0 = 28 * RAD, L = 0, Lt = 0, touched = 0, dragAt = -1e9, mouse = null, anchor = null, fly = null;
@@ -276,6 +298,8 @@ cv.addEventListener('pointerleave', () => { if (!pts.size) mouse = null; });
 cv.addEventListener('dblclick', e => zoomAt(2.5, e.clientX, e.clientY));
 addEventListener('keydown', e => { if (e.key === '+' || e.key === '=') zoomAt(1); else if (e.key === '-') zoomAt(-1); });
 $('go').addEventListener('click', () => { interact(); anchor = null; fly = {lon: -79.42 * RAD, lat: 43.72 * RAD}; Lt = 8.5; });
+// the Don Valley, below the Brick Works, where the ravine system is widest
+$('rav').addEventListener('click', () => { interact(); anchor = null; fly = {lon: -79.362 * RAD, lat: 43.688 * RAD}; Lt = 11; });
 
 const pct = x => Math.round(x * 100) + ' %';
 const km = r => { const k = r * 6371; return k >= 10 ? Math.round(k) + ' km' : k >= 1 ? k.toFixed(1) + ' km' : Math.round(k * 1000) + ' m'; };
@@ -304,12 +328,14 @@ const square = (lon, lat) => {
     const px = v => (v / RAD - BOX.w) / (BOX.e - BOX.w) * BOX.gw, py = v => (yN - merc(v)) / (yN - yS) * BOX.gh;
     const x0 = Math.max(0, Math.floor(px(q.lonA))), x1 = Math.min(BOX.gw, Math.ceil(px(q.lonB))), y0 = Math.max(0, Math.floor(py(q.latB))), y1 = Math.min(BOX.gh, Math.ceil(py(q.latA)));
     const st = Math.max(1, Math.ceil(Math.sqrt((x1 - x0) * (y1 - y0) / 40000)));
-    const f = [0, 0, 0, 0, 0, 0]; let land = 0, er = 0;
+    const f = [0, 0, 0, 0, 0, 0], sc = [0, 0, 0, 0, 0, 0]; let land = 0, er = 0, yr = 0, young = 0;
     for (let y = y0; y < Math.max(y1, y0 + 1); y += st) for (let x = x0; x < Math.max(x1, x0 + 1); x += st) {
       const i = (y * BOX.gw + x) * 4; if (data[i + 2]) continue; land++; const b = data[i];
       for (let k = 0; k < 6; k++) f[k] += b >> k & 1; if (b & 32 && data[i + 1]) er++;
+      if (vdat) { sc[vdat[i]]++; if (vdat[i] === 5) yr = vdat[i + 1]; if (vdat[i + 2]) young++; }
     }
-    return {size: km(q.cs), land, maps: MAPS6, f: f.map(v => land ? v / land : 0), er: land ? er / land : 0, one: q.cs <= DPX * 1.01};
+    const fr = v => land ? v / land : 0;
+    return {size: km(q.cs), land, maps: MAPS6, f: f.map(fr), er: fr(er), one: q.cs <= DPX * 1.8, v: vdat ? sc.map(fr) : null, yr, young: fr(young), use: data[((Math.floor((y0 + y1) / 2)) * BOX.gw + Math.floor((x0 + x1) / 2)) * 4 + 1]};
   }
   if (!gA) return null;
   const gx = v => (v / RAD + 180) / .1, gy = v => (90 - v / RAD) / .1;
@@ -330,7 +356,26 @@ const read = () => {
     const [lon, lat] = ll(w);
     const c = country(lon, lat), q = square(lon, lat);
     if (q && q.land) {
-      if (q.one) {
+      if (q.v && q.one) {
+        const s = q.v.indexOf(Math.max(...q.v)), yes = q.maps.filter((_, k) => q.f[k] > .5), n = yes.length;
+        const seen = n === 0 ? 'No map sees trees here' : n === 6 ? 'All six maps see trees here' : `${n} of 6 maps see trees here (${yes.join(', ')})`;
+        [head, sub] = [
+          [q.young > .5 ? 'Young trees, not yet forest by height' : 'No trees, not forest', q.young > .5 ? 'GLAD sees trees 3–5 m. FAO counts young trees as forest if they are expected to reach 5 m.' : seen],
+          ['Forest, by FAO\u2019s definition', 'Trees over 5 m on a patch over 0.5 ha, on land not mostly built-up or farmed · ' + seen],
+          ['Trees, but not forest to FAO', 'Canopy over 5 m, but the land around is mostly built-up: FAO counts it as urban land · ' + seen],
+          ['Trees, but not forest to FAO', 'Canopy over 5 m, but the land around is mostly farmed: FAO counts it as agricultural land · ' + seen],
+          ['Trees, but not forest to FAO', 'Canopy over 5 m, but the patch is under 0.5 ha · ' + seen],
+          ['Forest to FAO, but no trees', `Hansen saw trees here in 2000 and their loss in ${2000 + q.yr}. No map sees trees now, and the land has not become city or farm, so FAO would probably still count it as forest: cleared, expected to regrow. ` + seen],
+        ][s];
+      } else if (q.v) {
+        const lo = Math.min(...q.f), hi = Math.max(...q.f);
+        head = `Forest by FAO\u2019s definition in this ${q.size} square: ${pct(q.v[1] + q.v[5])}`;
+        const parts = [];
+        if (q.v[5] > .005) parts.push(`${pct(q.v[5])} of it has no trees (cleared since 2000, not built on or farmed)`);
+        if (q.v[2] + q.v[3] + q.v[4] > .005) parts.push(`${pct(q.v[2] + q.v[3] + q.v[4])} trees FAO does not count (${[[2, 'city'], [3, 'farm'], [4, 'too small']].filter(([k]) => q.v[k] > .005).map(([, t]) => t).join(', ')})`);
+        parts.push(`the maps see trees on ${Math.round(lo * 100) === Math.round(hi * 100) ? pct(lo) : Math.round(lo * 100) + '–' + pct(hi)}`);
+        sub = parts.join(' · ');
+      } else if (q.one) {
         const yes = q.maps.filter((_, k) => q.f[k] > .5), n = yes.length;
         head = n === 0 ? 'No map calls this 30 m square forest' : n === 6 ? 'All six maps call this 30 m square forest' : `${n} of 6 maps call this 30 m square forest`;
         sub = n && n < 6 ? yes.join(', ') : '';

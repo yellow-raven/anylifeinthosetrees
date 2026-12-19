@@ -29,3 +29,11 @@ Meta CHM v2 read from Meta's 10 m mean derivative, not the 1 m source; GLAD tree
 
 Version 4: organic surface everywhere driven by four global maps (WorldCover 2020/2021, Esri 2021, Meta CHM v2) on a 0.1° grid;
 FAO country shares only at the farthest zoom; hard squares only inside a lens around the cursor; zoom anchored under the cursor.
+
+Version 5: near the ground in the box, colour follows FAO's verdict (our reading of it), not map agreement:
+moss = FAO forest with trees; salmon = trees FAO does not count (mostly built-up or farmed land within 500 m,
+or a patch under 0.5 ha); blue = FAO forest with no trees (Hansen saw ≥10 % cover in 2000 and loss in 2001–2021,
+no map sees trees now, land not city or farm: FAO's "temporarily unstocked"); ochre speckle = some map sees trees.
+In the box: 149,708 ha FAO forest with trees, 7,039 ha trees on urban land, 9,488 ha on farmland, 9,507 ha in
+patches under 0.5 ha, 994 ha FAO forest without trees, 1,059 ha young trees 3–5 m (GLAD). "Toronto ravines" fly link
+to the Don Valley. Files added: fracC.png (mipmapped verdict fractions), verdict.png (hover: state, loss year, young).

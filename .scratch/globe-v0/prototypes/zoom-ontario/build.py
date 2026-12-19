@@ -118,6 +118,36 @@ erased = (maps[5][2] & (use > 0) & ~water).astype(np.uint8) * 255
 Image.fromarray(np.dstack([mb[0], mb[1], mb[2], land]), 'RGBA').save(os.path.join(OUT, 'fracA.png'), optimize=True)
 Image.fromarray(np.dstack([mb[3], mb[4], mb[5], erased]), 'RGBA').save(os.path.join(OUT, 'fracB.png'), optimize=True)
 
+# ---- FAO's verdict, cell by cell (a stand-in: satellites see cover, FAO also asks about land use and intent) ----
+# Trees: Meta heights pass FAO's cover and height test (>=5 m over >10 % of ~0.5 ha).
+trees = maps[5][2] & ~water
+# Patch size: FAO forest spans more than 0.5 ha. A cell is 40 m in web mercator, ~29 m (~0.084 ha) on the ground here.
+HA = (PX * math.cos(math.radians((S + N) / 2))) ** 2 / 1e4
+lab, nlab = ndimage.label(trees & (use == 0))
+sizes = np.bincount(lab.ravel()); big = sizes * HA >= .5; big[0] = False
+fao_seen = big[lab]
+# FAO forest with no trees: Hansen saw >=10 % cover in 2000 and loss in 2001-2021, no map sees trees now,
+# and the land has not become city or farm. FAO counts clearcut land expected to regrow within 5 years as forest.
+lost = (tc >= 10) & (loss >= 1) & (loss <= 21)
+ghost = lost & ~trees & (wc21 < .5) & (use == 0) & ~water
+young = (((gl >= 25) & (gl <= 26)) | ((gl >= 125) & (gl <= 126))) & ~trees & ~water
+state = np.zeros((HEIGHT, WIDTH), np.uint8)
+state[trees & (use == 0) & ~fao_seen] = 4   # trees, patch under 0.5 ha
+state[trees & (use == 2)] = 3               # trees on mostly farmed land
+state[trees & (use == 1)] = 2               # trees on mostly built-up land
+state[fao_seen] = 1                         # FAO forest, trees present
+state[ghost] = 5                            # FAO forest, no trees
+not_counted = np.isin(state, (2, 3, 4))
+# fracC.png: R = FAO forest with trees, G = trees FAO does not count, B = FAO forest without trees, A = land (mipmapped).
+u8 = lambda m: m.astype(np.uint8) * 255
+Image.fromarray(np.dstack([u8(fao_seen), u8(not_counted), u8(ghost), land]), 'RGBA').save(os.path.join(OUT, 'fracC.png'), optimize=True)
+# verdict.png (hover only): R = state, G = Hansen loss year (1-21 = 2001-2021), B = young trees 3-5 m (GLAD).
+lossyr = np.where(lost, loss, 0).astype(np.uint8)
+Image.fromarray(np.dstack([state, lossyr, u8(young)]), 'RGB').save(os.path.join(OUT, 'verdict.png'), optimize=True)
+verdict_ha = {k: round(float((state == v).sum() * HA)) for k, v in
+              [('fao_forest_with_trees', 1), ('trees_on_urban_land', 2), ('trees_on_farmland', 3), ('trees_patch_under_half_ha', 4), ('fao_forest_without_trees', 5)]}
+verdict_ha['young_trees_3_5m'] = round(float(young.sum() * HA))
+
 # single.png: soft one-definition layer (displayed with linear resampling)
 a = (np.clip(single_km, 0, 1) * 255).astype(np.uint8)
 g = np.dstack([np.full_like(a, 120), np.full_like(a, 214), np.full_like(a, 150), a])
@@ -130,6 +160,7 @@ stats = {
     'count_hist': [int(((count == c) & ~water).sum()) for c in range(7)],
     'canopy_not_forest_share': round(float(((chm5 >= .5) & (use > 0) & ~water).sum() / (~water).sum()), 4),
     'single_share': round(float(single[~water].mean()), 4),
+    'verdict_ha': verdict_ha,
 }
 json.dump(stats, open(os.path.join(OUT, 'stats.json'), 'w'), indent=1, ensure_ascii=False)
 print(json.dumps(stats, indent=1, ensure_ascii=False))
