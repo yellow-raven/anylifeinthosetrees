@@ -41,6 +41,15 @@ Made with Matt Pocock's `to-tickets` skill and published as GitHub issues with n
 
 If 23–25 are v0, the visitor test (#19) also waits on them. v1 tickets go in a separate "Globe v1" milestone.
 
+## Idea under discussion: zooming in breaks the single definition (global)
+
+From orbit, one definition and one confident answer. Zooming in anywhere, that answer splits into what each map says: "forest in 1 of 7 maps", "0 of 7 but canopy 18 m", "canopy but no forest". Zooming out averages the disagreement away, which is how a single official number is made.
+
+- Globe-scale definition: FAO's numeric thresholds (over 10% cover of vegetation taller than 5 m) applied to Hansen tree cover 2000, labelled "FAO thresholds, without land use". Land use cannot be mapped globally.
+- Global maps available for the count: WorldCover 2020 and 2021, Esri/Impact Observatory, Hansen, GLAD, ETH canopy height, Meta canopy height v1/v2, JRC GFC2020 (to check). Regional only: JRC TMF (tropics), NTEMS (Canada).
+- Architecture: still static. A global tile pyramid in one PMTiles file down to roughly 100–300 m, plus full detail at the three sites. Computing it is a one-off offline job, most practical in Earth Engine (free account for the build, not for visitors).
+- Proposed: a prototype on one 100 × 100 km region (Southern Ontario) to test legibility and cost before committing to the whole globe.
+
 Ontario lidar elevation: v1, no ticket.
 
 ## Look decision (from the shader lab)
