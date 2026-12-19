@@ -110,6 +110,14 @@ def save(name, rgba):
 data = np.dstack([bits, use, water.astype(np.uint8) * 255, np.full_like(bits, 255)])
 save('data.png', data)
 
+# fracA/fracB.png: each map's forest as 0/255, for GPU mipmaps (box averages = % forest in a square).
+# A: Hansen, GLAD, WorldCover 2021, land. B: WorldCover 2020, Esri, Meta, canopy >=5 m on mostly built-up/cropland.
+land = (~water).astype(np.uint8) * 255
+mb = [(m & ~water).astype(np.uint8) * 255 for _, _, m in maps]
+erased = (maps[5][2] & (use > 0) & ~water).astype(np.uint8) * 255
+Image.fromarray(np.dstack([mb[0], mb[1], mb[2], land]), 'RGBA').save(os.path.join(OUT, 'fracA.png'), optimize=True)
+Image.fromarray(np.dstack([mb[3], mb[4], mb[5], erased]), 'RGBA').save(os.path.join(OUT, 'fracB.png'), optimize=True)
+
 # single.png: soft one-definition layer (displayed with linear resampling)
 a = (np.clip(single_km, 0, 1) * 255).astype(np.uint8)
 g = np.dstack([np.full_like(a, 120), np.full_like(a, 214), np.full_like(a, 150), a])
@@ -152,7 +160,8 @@ def rnd(c):
     return [rnd(x) for x in c] if isinstance(c[0], list) else [round(c[0], 3), round(c[1], 3)]
 for ft in gj['features']:
     p = ft['properties']
-    code = str(p.get('ISO_N3') or '').zfill(3)
+    n3 = p.get('ISO_N3') if str(p.get('ISO_N3')) not in ('-99', '-099', 'None') else p.get('ISO_N3_EH')
+    code = str(n3 or '').zfill(3)
     s = share.get(code)
     feats.append({'type': 'Feature', 'properties': {'name': p['NAME'], 'forest': round(s, 3) if s is not None else -1},
                   'geometry': {'type': ft['geometry']['type'], 'coordinates': rnd(ft['geometry']['coordinates'])}})

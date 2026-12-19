@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Zoom prototype: Southern Ontario</title>
-<meta name="claude:search" content="A throwaway, full-screen shader piece: a warped, grainy, softly lit globe of moss green land with salmon and ochre flecks that flicker slowly. Zooming in dissolves the country borders and sharpens the forest data down to hard pixels over Southern Ontario, where six forest maps agree or disagree. Exact figures appear only beside the cursor on hover.">
+<meta name="claude:search" content="A throwaway, full-screen shader piece: a warped, grainy, softly lit globe where each country shows the forest share it reports to FAO as moss green against dark ground, and places with no figure stay grey. Zooming in turns the globe into big square pixels; over Southern Ontario each square shows its own forest cover from six maps, ochre where they disagree. Exact figures appear beside the cursor on hover.">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#050706;--ink:#dfe7dc;--dim:#8d998a}
@@ -40,24 +40,30 @@ canvas{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;t
 const $ = id => document.getElementById(id);
 $('src').addEventListener('click', () => { const on = $('srcs').classList.toggle('on'); $('src').setAttribute('aria-expanded', on); });
 
-// The chosen look (shader-knobs "Chosen look")
+// The chosen look (shader-knobs "Chosen look"), used as is on the globe
 const LOOK = {cell:260, hz:0.05, desync:0.6, warp:1.2, soft:0.97, rgb:0.004, dither:0.75, grain:0.3, glow:0.07, rot:0.01};
 const MAPS = ['Hansen', 'GLAD', 'WorldCover 2021', 'WorldCover 2020', 'Esri', 'Meta heights'];
 const RAD = Math.PI / 180;
 const BOX = {w:-80.0, e:-78.8, s:43.3, n:44.3, gw:3340, gh:3856};
+const DPX = 4.55e-6;               // one data cell (~29 m) in radians
 const merc = lat => Math.log(Math.tan(Math.PI / 4 + lat / 2));
 const ONT = [-79.4 * RAD, 43.8 * RAD];
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sstep = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+const cellSize = L => Math.max(.03 / 2 ** Math.floor(L), DPX);
 
 const cv = $('gl');
-const gl = cv.getContext('webgl', {antialias:false});
-if (!gl) { $('hint').textContent = 'WebGL is not available in this browser.'; }
+const gl = cv.getContext('webgl2', {antialias:false});
+if (!gl) { $('hint').textContent = 'This needs WebGL 2, which this browser does not offer.'; }
 else {
-const vs = `attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}`;
-const fs = `precision highp float;
-uniform vec2 R,uC;uniform float T,uS,uL,uHz,uDesync,uWarp,uSoft,uRgb,uDither,uGrain,uGlow,uReady;
-uniform vec4 uBox;uniform vec2 uGrid;
-uniform sampler2D uWorld,uData,uSingle;
+const vs = `#version 300 es
+in vec2 a;void main(){gl_Position=vec4(a,0.,1.);}`;
+const fs = `#version 300 es
+precision highp float;
+uniform vec2 R,uC;uniform float T,uS,uL,uHz,uDesync,uWarp,uSoft,uRgb,uDither,uGrain,uGlow,uReady,uDpx;
+uniform vec4 uBox;
+uniform sampler2D uWorld,uFA,uFB;
+out vec4 o;
 const float PI=3.14159265;
 float h3(vec3 p){p=mod(p,4096.);p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
 float h2(vec2 p){return h3(vec3(p,17.));}
@@ -66,8 +72,72 @@ float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
             mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
 float fbm(vec3 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*n3(p);p*=2.03;a*=.5;}return s;}
 float fb2(vec3 p){return .5*n3(p)+.25*n3(p*2.03)+.125;}
-const vec3 MOSS=vec3(.36,.56,.43),DARK=vec3(.22,.25,.23),HOT=vec3(.88,.45,.35),OCHRE=vec3(.79,.70,.35),COLD=vec3(.56,.71,.81),OCEAN=vec3(.03,.05,.06);
-vec3 warpd(vec3 w,float F){return vec3(fb2(w*F+T*.008),fb2(w*F+7.1-T*.006),fb2(w*F+3.7))-.5;}
+const vec3 MOSS=vec3(.36,.56,.43),DARK=vec3(.22,.25,.23),HOT=vec3(.88,.45,.35),OCHRE=vec3(.79,.70,.35),OCEAN=vec3(.03,.05,.06),VOID=vec3(.10,.11,.11);
+vec3 warpd(vec3 w){return vec3(fb2(w*2.6+T*.008),fb2(w*2.6+7.1-T*.006),fb2(w*2.6+3.7))-.5;}
+float breath(float ph){return .5+.5*sin(2.*PI*(T*uHz+ph));}
+// FAO's one number, as the knobs globe: moss below the share, dark above, slow flecks at the margin
+vec3 faoStates(float share,bool none,float vn,float ph){
+ if(none)return VOID;
+ float k=breath(ph),m=vn-share;
+ if(m<-.07)return MOSS;
+ if(m<0.)return mix(MOSS,OCHRE,k);
+ if(m<.06)return mix(DARK,HOT,k);
+ return DARK;}
+vec3 globe(vec3 w,vec3 n,vec2 fc){
+ vec3 ww=normalize(w+warpd(w)*uWarp*.16*(1.-smoothstep(.4,2.6,uL)));
+ float lat=asin(clamp(ww.y,-1.,1.)),lon=atan(ww.x,ww.z);
+ vec2 g=vec2(lon,lat)*260./PI;vec2 cell=floor(g);vec2 cc=(cell+.5)*PI/260.;
+ vec2 uv=mix(vec2(cc.x/(2.*PI)+.5,.5-cc.y/PI),vec2(lon/(2.*PI)+.5,.5-lat/PI),uSoft);
+ vec4 c=texture(uWorld,uv);
+ if(c.g<.5)return OCEAN;
+ float v=mix(h2(cell),fbm(ww*6.),uSoft*.85),vn=smoothstep(.3,.7,v);
+ vec3 col=faoStates(c.r*255./250.,c.r>.99,vn,h2(cell)*uDesync);
+ col*=.85+.3*fbm(ww*14.)*uSoft;
+ // faint borders, letting go as you go down
+ float px=2.25/(min(R.x,R.y)*uS);
+ vec2 e=vec2(px*1.2/max(cos(lat),.05)/(2.*PI),px*1.2/PI);
+ vec4 e1=texture(uWorld,uv+vec2(e.x,0.)),e2=texture(uWorld,uv-vec2(e.x,0.)),e3=texture(uWorld,uv+vec2(0.,e.y)),e4=texture(uWorld,uv-vec2(0.,e.y));
+ float bd=max(max(step(.002,abs(e1.b-c.b))*step(.5,e1.g),step(.002,abs(e2.b-c.b))*step(.5,e2.g)),max(step(.002,abs(e3.b-c.b))*step(.5,e3.g),step(.002,abs(e4.b-c.b))*step(.5,e4.g)));
+ float keep=1.-step(h2(floor(fc/2.)+3.),smoothstep(.8,2.4,uL));
+ return mix(col,OCEAN,bd*keep*.7);}
+// big square pixels: each square shows its own forest cover
+vec3 squares(vec3 w){
+ float lat=asin(clamp(w.y,-1.,1.)),lon=atan(w.x,w.z);
+ float F=exp2(floor(uL)),cs=max(.03/F,uDpx);
+ float ci=floor(lat/cs),latc=(ci+.5)*cs,cosc=max(cos(latc),.02);
+ float cj=floor(lon*cosc/cs),lonc=(cj+.5)*cs/cosc;
+ vec2 cid=vec2(cj,ci),cf=vec2(fract(lon*cosc/cs),fract(lat/cs));
+ vec3 cd=vec3(cos(latc)*sin(lonc),sin(latc),cos(latc)*cos(lonc));
+ vec4 c=texture(uWorld,vec2(lonc/(2.*PI)+.5,.5-latc/PI));
+ vec3 col;
+ if(c.g<.5)col=OCEAN;
+ else{
+  float vn=smoothstep(.3,.7,mix(h2(cid),fbm(cd*6.*F),.85));
+  col=faoStates(c.r*255./250.,c.r>.99,vn,h2(cid)*uDesync);
+  float my=log(tan(PI/4.+latc/2.));
+  vec2 bu=vec2((lonc-uBox.x)/(uBox.y-uBox.x),(uBox.w-my)/(uBox.w-uBox.z));
+  float d=min(min(bu.x,1.-bu.x),min(bu.y,1.-bu.y));
+  float edge=d+(fbm(vec3(bu*2.6,1.))-.5)*.45;
+  float into=step(0.,d)*uReady*step(h2(cid+11.),smoothstep(.0,.12,edge)*smoothstep(1.8,3.,uL));
+  if(into>0.){
+   float lod=max(0.,log2(cs/uDpx));
+   vec4 a=textureLod(uFA,bu,lod),b=textureLod(uFB,bu,lod);
+   float land=a.a;
+   if(land<.05)col=OCEAN;
+   else{
+    vec3 f1=a.rgb/land,f2=b.rgb/land;
+    float mean=(f1.r+f1.g+f1.b+f2.r+f2.g+f2.b)/6.;
+    float lo=min(min(min(f1.r,f1.g),min(f1.b,f2.r)),min(f2.g,f2.b)),hi=max(max(max(f1.r,f1.g),max(f1.b,f2.r)),max(f2.g,f2.b));
+    float spread=hi-lo,erased=b.a/land;
+    float k=breath(h2(cid)*uDesync+h2(cid+9.)*.1);
+    col=mix(DARK,MOSS,smoothstep(0.,.7,mean));
+    col=mix(col,OCHRE,smoothstep(.05,1.,spread)*(.45+.25*k));
+    col=mix(col,HOT,min(1.,erased*1.6)*(.6+.25*k));
+   }
+  }
+  col*=.92+.16*h2(cid+21.);
+ }
+ return col*(.86+.14*step(.08,min(cf.x,cf.y)));}
 vec3 scene(vec2 p,vec2 fc){
  vec2 q=p/uS;float r=length(q);
  vec3 bg=vec3(.02,.03,.025);
@@ -76,67 +146,13 @@ vec3 scene(vec2 p,vec2 fc){
  float cl=cos(uC.y),sl=sin(uC.y),co=cos(uC.x),so=sin(uC.x);
  vec3 a=vec3(n.x,n.y*cl+n.z*sl,-n.y*sl+n.z*cl);
  vec3 w=vec3(a.x*co+a.z*so,a.y,-a.x*so+a.z*co);
- float oc=floor(uL),fr=fract(uL),F=exp2(oc);
- // warp lives on the globe only, and fades out as soon as you start going down
- vec3 ww=normalize(w+warpd(w,2.6)*uWarp*.16*(1.-smoothstep(.4,2.2,uL)));
- float lat=asin(clamp(ww.y,-1.,1.)),lon=atan(ww.x,ww.z);
- float lit=mix(dot(n,normalize(vec3(-.5,.4,.8)))*.6+.62,1.,smoothstep(1.5,3.5,uL));
- // big square pixels: 0.03 rad across on the globe, each zoom step splits them in four, never finer than the 30 m data
- float cs=max(.03/F,4.6e-6);
- float ci=floor(lat/cs),latc=(ci+.5)*cs,cosc=max(cos(latc),.02);
- float cj=floor(lon*cosc/cs),lonc=(cj+.5)*cs/cosc;
- vec2 cid=vec2(cj,ci),cf=vec2(fract(lon*cosc/cs),fract(lat/cs));
- vec3 cd=vec3(cos(latc)*sin(lonc),sin(latc),cos(latc)*cos(lonc));
- vec2 uv=vec2(lonc/(2.*PI)+.5,.5-latc/PI);
- vec4 c=texture2D(uWorld,uv);
+ float lit=mix(dot(n,normalize(vec3(-.5,.4,.8)))*.55+.55,1.,smoothstep(1.5,3.5,uL));
+ // soft globe hands over to hard squares, pixel by pixel
+ float t=smoothstep(1.4,2.6,uL);
  vec3 col;
- if(c.g<.5){col=OCEAN;}
- else{
- float share=c.r*255./250.;
- float ph=h2(cid)*uDesync;
- float frac=share;
- // Southern Ontario
- float my=log(tan(PI/4.+latc/2.));
- vec2 bu=vec2((lonc-uBox.x)/(uBox.y-uBox.x),(uBox.w-my)/(uBox.w-uBox.z));
- float inside=step(0.,min(min(bu.x,1.-bu.x),min(bu.y,1.-bu.y)));
- float edge=min(min(bu.x,1.-bu.x),min(bu.y,1.-bu.y))+(fbm(vec3(bu*2.6,1.))-.5)*.55;
- float mask=smoothstep(.02,.16,edge)*uReady*inside;
- float into=step(h2(cid+11.),mask*smoothstep(3.4,5.4,uL));
- float bits=0.,use=0.,water=0.;
- if(into>0.){
-  frac=texture2D(uSingle,bu).a;
-  vec4 dd=texture2D(uData,bu);
-  bits=floor(dd.r*255.+.5);use=floor(dd.g*255.+.5);water=dd.b;
- }
- float v=mix(.62*fbm(cd*6.*F)+.38*fbm(cd*22.*F),.62*fbm(cd*12.*F)+.38*fbm(cd*44.*F),fr);
- float vn=smoothstep(.3,.7,mix(h2(cid),v,uSoft*.85));
- float fv=1.-pow(1.-clamp(frac,0.,1.),1.7); // perceptual lift: the share reads as presence, the exact number is on hover
- // slow, soft breathing instead of blinking; almost still near the ground
- float k=.5+(sin(2.*PI*(T*uHz+ph))*.5)*mix(1.,.25,smoothstep(5.,9.,uL));
- float m=vn-fv;
- if(m<-.07)col=MOSS;
- else if(m<0.)col=mix(MOSS,OCHRE,k);
- else if(m<.06)col=mix(DARK,HOT,k);
- else col=DARK;
- float hard=into*step(h2(cid+5.),smoothstep(7.6,9.4,uL));
- if(hard>0.){
-  float cnt=0.,b=bits,b0=0.,b5=0.;
-  for(int i=0;i<6;i++){float x=mod(b,2.);if(i==0)b0=x;if(i==5)b5=x;cnt+=x;b=floor(b/2.);}
-  if(water>.5)col=OCEAN;
-  else if(b5>.5&&use>.5&&cnt<5.5)col=mix(DARK,HOT,k);   // canopy erased by land use
-  else if(cnt>5.5)col=MOSS;                             // all six: forest
-  else if(cnt<.5)col=DARK;                              // all six: not forest
-  else if(b0>.5&&cnt<2.5&&b5<.5)col=COLD;               // counted by rule (FAO threshold on Hansen), little canopy
-  else col=mix(MOSS,OCHRE,k);                           // the maps disagree
- }
- col*=.92+.16*h2(cid+21.);
- // borders: drawn on pixel edges, letting go pixel by pixel
- vec4 er=texture2D(uWorld,vec2((lonc+cs/cosc)/(2.*PI)+.5,uv.y)),eu=texture2D(uWorld,vec2(uv.x,.5-(latc+cs)/PI));
- float bd=max(step(.002,abs(er.b-c.b))*step(.5,er.g)*step(.8,cf.x),step(.002,abs(eu.b-c.b))*step(.5,eu.g)*step(.8,cf.y));
- float keep=1.-step(h2(cid+3.),smoothstep(1.2,3.6,uL));
- col=mix(col,OCEAN,bd*keep*.8);
- }
- col*=.86+.14*step(.08,min(cf.x,cf.y));
+ if(t<=0.)col=globe(w,n,fc);
+ else if(t>=1.)col=squares(w);
+ else col=mix(globe(w,n,fc),squares(w),step(h2(floor(fc/4.)+31.),t));
  return col*lit;}
 float bayer(vec2 p){p=mod(floor(p),4.);
  float m=p.x==0.?(p.y==0.?0.:p.y==1.?12.:p.y==2.?3.:15.):p.x==1.?(p.y==0.?8.:p.y==1.?4.:p.y==2.?11.:7.):p.x==2.?(p.y==0.?2.:p.y==1.?14.:p.y==2.?1.:13.):(p.y==0.?10.:p.y==1.?6.:p.y==2.?9.:5.);
@@ -145,37 +161,37 @@ void main(){
  vec2 f=gl_FragCoord.xy;
  vec2 p=(f-.5*R)/min(R.x,R.y)*2.25;
  vec3 c;
- if(uL<3.){vec2 o=vec2(uRgb,0.);c=vec3(scene(p+o,f).r,scene(p,f).g,scene(p-o,f).b);}
+ if(uL<1.4){vec2 d=vec2(uRgb,0.);c=vec3(scene(p+d,f).r,scene(p,f).g,scene(p-d,f).b);}
  else c=scene(p,f);
- c+=(h2(f)-.5)*uGrain*.7;
+ c+=(h2(f+(uL<1.4?floor(T*12.):0.))-.5)*uGrain*mix(1.,.6,smoothstep(1.,3.,uL));
  float lv=mix(64.,3.,uDither);
  c=floor(c*lv+bayer(f))/lv;
- gl_FragColor=vec4(c,1.);}`;
-const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); return o; };
+ o=vec4(c,1.);}`;
+const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(x)); return x; };
 const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr); gl.useProgram(pr);
 gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,3,-1,-1,3]), gl.STATIC_DRAW);
 const al = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(al); gl.vertexAttribPointer(al, 2, gl.FLOAT, false, 0, 0);
-const U = {}; ['R','uC','T','uS','uL','uHz','uDesync','uWarp','uSoft','uRgb','uDither','uGrain','uGlow','uReady','uBox','uGrid','uWorld','uData','uSingle'].forEach(n => U[n] = gl.getUniformLocation(pr, n));
+const U = {}; ['R','uC','T','uS','uL','uHz','uDesync','uWarp','uSoft','uRgb','uDither','uGrain','uGlow','uReady','uDpx','uBox','uWorld','uFA','uFB'].forEach(n => U[n] = gl.getUniformLocation(pr, n));
 
-const tex = (unit, src, linear) => {
+const tex = (unit, src, mode) => {
   const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
   gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-  const f = linear ? gl.LINEAR : gl.NEAREST;
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  if (src) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
-  else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0,0,0,0]));
+  if (!src) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0,0,0,0])); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); return; }
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src);
+  if (mode === 'mip') { gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); }
+  else { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); }
 };
 const load = f => fetch(new URL(f, location.href)).then(r => r.blob()).then(b => createImageBitmap(b, {colorSpaceConversion:'none', premultiplyAlpha:'none'}));
 const pixels = (bmp, w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', {willReadFrequently:true}); x.imageSmoothingEnabled = false; x.drawImage(bmp, 0, 0, w, h); return x.getImageData(0, 0, w, h).data; };
 tex(0); tex(1); tex(2);
-gl.uniform1i(U.uWorld, 0); gl.uniform1i(U.uData, 1); gl.uniform1i(U.uSingle, 2);
-let ready = 0, readyAt = 0, data = null, single = null, world = null, names = [];
+gl.uniform1i(U.uWorld, 0); gl.uniform1i(U.uFA, 1); gl.uniform1i(U.uFB, 2);
+let ready = 0, readyAt = 0, data = null, world = null, names = [];
 fetch(new URL('countries-index.json', location.href)).then(r => r.json()).then(j => names = j);
-load('world.png').then(b => { tex(0, b, true); world = pixels(b, 2048, 1024); });
-Promise.all([load('data.png'), load('single.png')]).then(([d, s]) => {
-  tex(1, d, false); tex(2, s, true); ready = 1; readyAt = performance.now();
-  data = pixels(d, d.width, d.height); single = {w: s.width, h: s.height, px: pixels(s, s.width, s.height)};
+load('world.png').then(b => { tex(0, b, 'lin'); world = pixels(b, 2048, 1024); });
+Promise.all([load('fracA.png'), load('fracB.png'), load('data.png')]).then(([a, b, d]) => {
+  tex(1, a, 'mip'); tex(2, b, 'mip'); ready = 1; readyAt = performance.now();
+  data = pixels(d, d.width, d.height);
 });
 
 // camera
@@ -205,7 +221,7 @@ cv.addEventListener('pointerleave', () => { mouse = null; });
 cv.addEventListener('dblclick', () => zoomBy(2.5));
 addEventListener('keydown', e => { if (e.key === '+' || e.key === '=') zoomBy(1); else if (e.key === '-') zoomBy(-1); });
 
-// same warp as the shader, so hover reads what is under the cursor
+// the shader's warp, so hover on the globe reads what is under the cursor
 const mod = (x, y) => x - y * Math.floor(x / y), fract = x => x - Math.floor(x);
 const h3 = (x, y, z) => { x = fract(mod(x, 4096) * .1031); y = fract(mod(y, 4096) * .1030); z = fract(mod(z, 4096) * .0973);
   const d = x * (y + 33.33) + y * (x + 33.33) + z * (z + 33.33); x += d; y += d; z += d; return fract((x + y) * z); };
@@ -213,49 +229,71 @@ const n3 = (x, y, z) => { const ix = Math.floor(x), iy = Math.floor(y), iz = Mat
   fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy); fz = fz * fz * (3 - 2 * fz); const m = (a, b, t) => a + (b - a) * t, H = (a, b, c) => h3(ix + a, iy + b, iz + c);
   return m(m(m(H(0,0,0), H(1,0,0), fx), m(H(0,1,0), H(1,1,0), fx), fy), m(m(H(0,0,1), H(1,0,1), fx), m(H(0,1,1), H(1,1,1), fx), fy), fz); };
 const fb2 = (x, y, z) => .5 * n3(x, y, z) + .25 * n3(x * 2.03, y * 2.03, z * 2.03) + .125;
-const warpd = (w, F) => [fb2(w[0]*F+t*.008, w[1]*F+t*.008, w[2]*F+t*.008) - .5, fb2(w[0]*F+7.1-t*.006, w[1]*F+7.1-t*.006, w[2]*F+7.1-t*.006) - .5, fb2(w[0]*F+3.7, w[1]*F+3.7, w[2]*F+3.7) - .5];
-const sstep = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
-const lookAt = (x, y) => {
+const toSphere = (x, y) => {
   const m = Math.min(cv.clientWidth, cv.clientHeight);
   const qx = (x - cv.clientWidth / 2) / m * 2.25 / S(), qy = -(y - cv.clientHeight / 2) / m * 2.25 / S();
   const r2 = qx * qx + qy * qy; if (r2 >= 1) return null;
   const nz = Math.sqrt(1 - r2), cl = Math.cos(lat0), sl = Math.sin(lat0), co = Math.cos(lon0), so = Math.sin(lon0);
   const ay = qy * cl + nz * sl, az = -qy * sl + nz * cl;
-  const w = [qx * co + az * so, ay, -qx * so + az * co];
-  const d = warpd(w, 2.6), k = (reduce ? 0 : LOOK.warp) * .16 * (1 - sstep(.4, 2.2, L));
-  const ww = w.map((v, i) => v + d[i] * k), l = Math.hypot(...ww);
-  const lon = Math.atan2(ww[0], ww[2]), lat = Math.asin(Math.max(-1, Math.min(1, ww[1] / l)));
-  const cs = Math.max(.03 / 2 ** Math.floor(L), 4.6e-6), latc = (Math.floor(lat / cs) + .5) * cs, cosc = Math.max(Math.cos(latc), .02);
-  return [(Math.floor(lon * cosc / cs) + .5) * cs / cosc, latc];
+  return [qx * co + az * so, ay, -qx * so + az * co];
 };
+const ll = w => [Math.atan2(w[0], w[2]), Math.asin(Math.max(-1, Math.min(1, w[1] / Math.hypot(...w))))];
+const warped = w => { const k = (reduce ? 0 : LOOK.warp) * .16 * (1 - sstep(.4, 2.6, L)), s = [2.6, 2.6, 2.6];
+  const d = [fb2(w[0]*2.6+t*.008, w[1]*2.6+t*.008, w[2]*2.6+t*.008) - .5, fb2(w[0]*2.6+7.1-t*.006, w[1]*2.6+7.1-t*.006, w[2]*2.6+7.1-t*.006) - .5, fb2(w[0]*2.6+3.7, w[1]*2.6+3.7, w[2]*2.6+3.7) - .5];
+  return w.map((v, i) => v + d[i] * k); };
 const pct = x => Math.round(x * 100) + ' %';
+const km = r => { const k = r * 6371; return k >= 10 ? Math.round(k) + ' km' : k >= 1 ? k.toFixed(1) + ' km' : Math.round(k * 1000) + ' m'; };
+const country = (lon, lat) => {
+  if (!world) return null;
+  const wx = Math.min(2047, Math.floor((lon / (2 * Math.PI) + .5) * 2048)), wy = Math.min(1023, Math.floor((.5 - lat / Math.PI) * 1024));
+  const i = (wy * 2048 + wx) * 4; return world[i + 1] > 127 ? names[world[i + 2]] : null;
+};
+const square = (lon, lat) => {
+  // the square under the cursor, and what the six maps say inside it
+  const cs = cellSize(L), ci = Math.floor(lat / cs), latc = (ci + .5) * cs, cosc = Math.max(Math.cos(latc), .02);
+  const cj = Math.floor(lon * cosc / cs), lonA = cj * cs / cosc, lonB = (cj + 1) * cs / cosc, latA = ci * cs, latB = (ci + 1) * cs;
+  const yN = merc(BOX.n * RAD), yS = merc(BOX.s * RAD);
+  const px = v => (v / RAD - BOX.w) / (BOX.e - BOX.w) * BOX.gw, py = v => (yN - merc(v)) / (yN - yS) * BOX.gh;
+  const lonc = (lonA + lonB) / 2, uc = px(lonc), vc = py(latc);
+  if (uc < 0 || uc >= BOX.gw || vc < 0 || vc >= BOX.gh) return null;
+  const x0 = Math.max(0, Math.floor(px(lonA))), x1 = Math.min(BOX.gw, Math.ceil(px(lonB))), y0 = Math.max(0, Math.floor(py(latB))), y1 = Math.min(BOX.gh, Math.ceil(py(latA)));
+  const st = Math.max(1, Math.ceil(Math.sqrt((x1 - x0) * (y1 - y0) / 40000)));
+  const f = [0, 0, 0, 0, 0, 0]; let land = 0, er = 0;
+  for (let y = y0; y < Math.max(y1, y0 + 1); y += st) for (let x = x0; x < Math.max(x1, x0 + 1); x += st) {
+    const i = (y * BOX.gw + x) * 4; if (data[i + 2]) continue; land++; const b = data[i];
+    for (let k = 0; k < 6; k++) f[k] += b >> k & 1; if (b & 32 && data[i + 1]) er++;
+  }
+  return {size: km(cs), land, f: f.map(v => land ? v / land : 0), er: land ? er / land : 0, one: cs <= DPX * 1.01};
+};
 const read = () => {
   const tip = $('tip');
   if (!mouse || pts.size) { tip.style.opacity = 0; return; }
-  const pt = lookAt(mouse[0], mouse[1]);
+  const w = toSphere(mouse[0], mouse[1]);
   let head = '', sub = '';
-  if (pt && world) {
-    const wx = Math.min(2047, Math.floor((pt[0] / (2 * Math.PI) + .5) * 2048)), wy = Math.min(1023, Math.floor((.5 - pt[1] / Math.PI) * 1024));
-    const wi = (wy * 2048 + wx) * 4, c = names[world[wi + 2]];
-    if (world[wi + 1] > 127 && c) { head = c[0]; sub = c[1] < 0 ? 'No forest figure reported to FAO' : `${pct(c[1])} forest, as reported to FAO for 2020`; }
-    const u = (pt[0] / RAD - BOX.w) / (BOX.e - BOX.w), v = (merc(BOX.n * RAD) - merc(pt[1])) / (merc(BOX.n * RAD) - merc(BOX.s * RAD));
-    if (data && u > 0 && u < 1 && v > 0 && v < 1 && L > 4.5) {
-      const i4 = (Math.floor(v * BOX.gh) * BOX.gw + Math.floor(u * BOX.gw)) * 4, b = data[i4];
-      if (data[i4 + 2]) { head = 'Water'; sub = ''; }
-      else if (L < 8.2) {
-        const si = (Math.floor(v * single.h) * single.w + Math.floor(u * single.w)) * 4;
-        head = `${pct(single.px[si + 3] / 255)} of this square kilometre`; sub = 'has more than 10 % tree cover (Hansen 2000, FAO threshold)';
-      } else {
-        const yes = MAPS.filter((_, k) => b >> k & 1), n = yes.length;
-        head = n === 0 ? 'No map calls this forest' : n === 6 ? 'All six maps call this forest' : `${n} of 6 maps call this forest`;
+  if (w) {
+    const onGlobe = L < 2;
+    const [lon, lat] = ll(onGlobe ? warped(w) : w);
+    const c = country(lon, lat);
+    if (c) { head = c[0]; sub = c[1] < 0 ? 'FAO has no forest figure for this place' : `${pct(c[1])} forest, as reported to FAO for 2020`; }
+    const q = !onGlobe && data && ready ? square(lon, lat) : null;
+    if (q) {
+      if (!q.land) { head = 'Water'; sub = ''; }
+      else if (q.one) {
+        const yes = MAPS.filter((_, k) => q.f[k] > .5), n = yes.length;
+        head = n === 0 ? 'No map calls this 30 m square forest' : n === 6 ? 'All six maps call this 30 m square forest' : `${n} of 6 maps call this 30 m square forest`;
         sub = n && n < 6 ? yes.join(', ') : '';
-        if (data[i4 + 1] && b & 32) sub += (sub ? ' · ' : '') + `canopy over 5 m, on land that is mostly ${data[i4 + 1] === 1 ? 'built-up' : 'cropland'}`;
+        if (q.er > .5) sub += (sub ? ' · ' : '') + 'canopy over 5 m on land that is mostly built-up or farmed';
+      } else {
+        const lo = Math.min(...q.f), hi = Math.max(...q.f);
+        head = `Forest cover in this ${q.size} square: ${Math.round(lo * 100) === Math.round(hi * 100) ? pct(lo) : Math.round(lo * 100) + '–' + pct(hi)}`;
+        sub = MAPS.map((m, k) => `${m} ${pct(q.f[k])}`).join(' · ');
+        if (q.er > .01) sub += ` · ${pct(q.er)} is canopy on built-up or farmed land`;
       }
     }
   }
   if (!head) { tip.style.opacity = 0; return; }
   tip.innerHTML = '<b></b><span></span>'; tip.firstChild.textContent = head; tip.lastChild.textContent = sub;
-  const x = Math.min(mouse[0] + 16, innerWidth - 310), y = Math.min(mouse[1] + 14, innerHeight - 70);
+  const x = Math.min(mouse[0] + 16, innerWidth - 310), y = Math.min(mouse[1] + 14, innerHeight - 90);
   tip.style.transform = `translate(${x}px,${y}px)`; tip.style.opacity = 1;
 };
 
@@ -275,8 +313,8 @@ const frame = now => {
   gl.uniform1f(U.uHz, reduce ? 0 : LOOK.hz); gl.uniform1f(U.uDesync, LOOK.desync);
   gl.uniform1f(U.uWarp, reduce ? 0 : LOOK.warp); gl.uniform1f(U.uSoft, LOOK.soft); gl.uniform1f(U.uRgb, LOOK.rgb);
   gl.uniform1f(U.uDither, LOOK.dither); gl.uniform1f(U.uGrain, LOOK.grain); gl.uniform1f(U.uGlow, LOOK.glow);
-  gl.uniform1f(U.uReady, ready ? Math.min(1, (now - readyAt) / 1500) : 0);
-  gl.uniform4f(U.uBox, BOX.w * RAD, BOX.e * RAD, merc(BOX.s * RAD), merc(BOX.n * RAD)); gl.uniform2f(U.uGrid, BOX.gw, BOX.gh);
+  gl.uniform1f(U.uReady, ready ? Math.min(1, (now - readyAt) / 1500) : 0); gl.uniform1f(U.uDpx, DPX);
+  gl.uniform4f(U.uBox, BOX.w * RAD, BOX.e * RAD, merc(BOX.s * RAD), merc(BOX.n * RAD));
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   if (now - lastRead > 80) { lastRead = now; read(); }
   requestAnimationFrame(frame);
