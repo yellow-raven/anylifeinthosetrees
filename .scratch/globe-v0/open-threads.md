@@ -21,3 +21,27 @@
 
 ## Gaps in the reading
 11. Not read: GEDI (Dubayah 2020), Hansen 2013, NTEMS (Hermosilla 2022), JRC GFC2020 (EUDR), Colombia IDEAM. PDFs dropped in the repo would let us read them. [S] items from summaries need checking.
+
+## From the FAO-verdict prototype (Dec 19): to decide, not yet tickets
+
+What we saw: with an urban extent (GHSL), High Park and the Toronto ravines are trees FAO does not count as forest
+(FRA: trees in urban parks and gardens are "other land with tree cover"). Rouge Park stays forest. Choosing the
+land-use source alone moved ~23,000 ha in the Southern Ontario box, more than measurement error is likely to.
+
+Tickets that are now wrong (small fixes):
+- #1: replace the "hand-set land-use label" per site with per-cell land use from a named source (GHSL urban extent
+  for now); rename "Erased by use" (the trees are counted elsewhere, not erased).
+- #12: the ravine figure is hectares meeting FAO's tree thresholds but filed as settlement.
+
+Ideas to decide later:
+- Ledgers: the same ravine tree is not forest to FAO, a carbon sink under Settlements to Ottawa (~4.0 Mt CO2e/yr
+  urban tree removals, ECCC indicator, unchecked against the NIR), protected by Toronto Ch. 658/813, a forest
+  community to TRCA. Show them side by side in the hover or the ravine figure?
+- Inference to check: losing ravine trees would never appear as deforestation in any national or international ledger.
+- Biodiversity and culture: FAO's biodiversity and social-service columns exist only for land already classed as forest.
+  Local care exists (Toronto ESAs, Ravine Strategy, TRCA, Rouge National Urban Park) but never travels upward.
+- A "life" layer from species records (GBIF/iNaturalist), shown with its bias: records of people looking, not of life.
+- Culture through field capture, sound and stories (#13, #15), not a dataset.
+- Spec wording: from "doesn't count" to "counted as something else, by everyone except the life itself".
+- #28: model land-use source uncertainty before measurement error.
+- Other land-use sources to check: AAFC Land Use (IPCC classes), Toronto Official Plan, SOLRIS, OSM, TRCA ELC.
