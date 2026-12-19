@@ -195,10 +195,10 @@ ol.steps li{margin-bottom:.7em}
 <script>
 {
 const K=[
- {id:'cell',name:'Cell size',min:20,max:260,step:1,v:110,fmt:v=>Math.round(v)+' cells',desc:'How coarse the classification grid looks. Coarse reads as official, fine reads as texture.',where:'Globe.gl custom globeMaterial; MapLibre raster-resampling: nearest; or baked tile size',cost:'Free',tag:'Orbit + ground'},
+ {id:'cell',name:'Cell size',min:20,max:500,step:1,v:110,fmt:v=>Math.round(v)+' cells',desc:'How coarse the classification grid looks. Coarse reads as official, fine reads as texture.',where:'Globe.gl custom globeMaterial; MapLibre raster-resampling: nearest; or baked tile size',cost:'Free',tag:'Orbit + ground'},
  {id:'hz',name:'Flicker rate',min:0,max:2.8,step:.05,v:1.2,fmt:v=>v.toFixed(2)+' Hz',desc:'How often disagreeing cells switch state. Kept under 3 Hz.',where:'Shader uniform driven by time; MapLibre custom layer, or raster-opacity animated on two layers',cost:'Low',tag:'Orbit + ground'},
  {id:'desync',name:'Desync',min:0,max:1,step:.01,v:.6,fmt:v=>Math.round(v*100)+'%',desc:'0 = every cell flips together like a machine; 1 = each cell on its own phase, like breathing.',where:'Per-cell phase from a hash or a scanned texture',cost:'Free',tag:'Organic'},
- {id:'warp',name:'Organic warp',min:0,max:1.2,step:.01,v:.35,fmt:v=>v.toFixed(2),desc:'Bends the grid with layered noise so cell borders wander like growth rings.',where:'Domain-warped noise in the fragment shader; or a scanned displacement map',cost:'Medium',tag:'Organic'},
+ {id:'warp',name:'Organic warp',min:0,max:2.5,step:.01,v:.35,fmt:v=>v.toFixed(2),desc:'Bends the grid with layered noise so cell borders wander like growth rings.',where:'Domain-warped noise in the fragment shader; or a scanned displacement map',cost:'Medium',tag:'Organic'},
  {id:'soft',name:'Bleed',min:0,max:1,step:.01,v:.25,fmt:v=>Math.round(v*100)+'%',desc:'How much life leaks past the 10 m grid: from hard pixels to soft, moss-like edges.',where:'Mix of cell value and continuous noise; MapLibre raster-resampling: linear',cost:'Low',tag:'Organic'},
  {id:'glitch',name:'Glitch tear',min:0,max:1,step:.01,v:.2,fmt:v=>Math.round(v*100)+'%',desc:'Horizontal bands that jump sideways, as in a corrupted scan.',where:'Post pass on the whole frame (three.js EffectComposer via globe.postProcessingComposer())',cost:'Low',tag:'Glitch'},
  {id:'rgb',name:'Colour split',min:0,max:.03,step:.001,v:.006,fmt:v=>(v*1000).toFixed(0),desc:'Red, green and blue drift apart: two maps that do not line up.',where:'RGBShiftShader post pass; or per-layer offset in MapLibre custom layer',cost:'Low',tag:'Glitch'},
@@ -209,6 +209,7 @@ const K=[
  {id:'rot',name:'Spin',min:0,max:.4,step:.005,v:.08,fmt:v=>v.toFixed(3),desc:'Idle rotation speed.',where:'Globe.gl controls().autoRotate and autoRotateSpeed',cost:'Free',tag:'Orbit'}
 ];
 const P={
+ 'Chosen look':{cell:260,hz:.05,desync:.6,warp:1.2,soft:.97,glitch:0,rgb:.004,dither:.75,grain:.3,warm:0,glow:.07,rot:.01},
  'Official':{cell:70,hz:1,desync:0,warp:0,soft:0,glitch:0,rgb:0,dither:.55,grain:0,warm:0,glow:.3,rot:.05},
  'Glitch':{cell:90,hz:2.4,desync:.15,warp:.1,soft:0,glitch:.75,rgb:.02,dither:.45,grain:.12,warm:.15,glow:.5,rot:.1},
  'Organic':{cell:200,hz:.5,desync:1,warp:.9,soft:.8,glitch:0,rgb:0,dither:0,grain:.07,warm:.85,glow:.9,rot:.04},
@@ -240,12 +241,12 @@ const $=i=>document.getElementById(i);
 $('tbl').innerHTML=K.map(k=>`<tr><td>${k.name}</td><td>${k.desc}</td><td>${k.where}</td><td>${k.cost}</td></tr>`).join('')+extra.map(e=>`<tr><td>${e[0]}</td><td>${e[1]}</td><td>${e[2]}</td><td>${e[3]}</td></tr>`).join('');
 $('cards').innerHTML=cards.map(c=>`<div class="card"><h3>${c[0]}</h3><p>${c[1]}</p><p class="becomes">${c[2]}</p></div>`).join('');
 $('knobs').innerHTML=K.map(k=>`<div class="knob"><label for="k-${k.id}">${k.name} <span class="tag">· ${k.tag}</span></label><output id="o-${k.id}" for="k-${k.id}"></output><input type="range" id="k-${k.id}" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.v}"><small>${k.desc}</small></div>`).join('');
-$('presets').innerHTML=Object.keys(P).map(n=>`<button type="button" data-p="${n}" aria-pressed="${n==='Both (proposed)'}">${n}</button>`).join('');
+$('presets').innerHTML=Object.keys(P).map(n=>`<button type="button" data-p="${n}" aria-pressed="false">${n}</button>`).join('');
 const val={};
 const sync=()=>K.forEach(k=>{val[k.id]=+$('k-'+k.id).value;$('o-'+k.id).textContent=k.fmt(val[k.id])});
 K.forEach(k=>$('k-'+k.id).addEventListener('input',()=>{sync();document.querySelectorAll('[data-p]').forEach(b=>b.setAttribute('aria-pressed','false'))}));
 document.querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click',()=>{const p=P[b.dataset.p];K.forEach(k=>$('k-'+k.id).value=p[k.id]);sync();document.querySelectorAll('[data-p]').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'))}));
-sync();
+document.querySelector('[data-p="Chosen look"]').click();
 $('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(JSON.stringify(val,null,1));$('copied').textContent='Copied'}catch(e){$('copied').textContent='Copy blocked by the browser'}});
 
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;

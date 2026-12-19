@@ -32,3 +32,17 @@ Not yet published as tickets: step 4 of the skill (review the breakdown) comes f
 2. Blocking edges: 01 starts on a provisional ravine boundary so it is not blocked by 02. OK?
 3. Merge or split: fold 09 into 05, 10 into 08, or drop 10?
 4. Tracker: local files under `.scratch/globe-v0/issues/`, or GitHub issues in this repo with `ready-for-agent` / `ready-for-human` labels?
+
+## Look decision (from the shader lab)
+
+Chosen settings in [Globe shader knobs](https://claude.ai/artifact/Ab2V7q4SsUXu8DjsyeLjqv), preset "Chosen look":
+
+```json
+{"cell":260,"hz":0.05,"desync":0.6,"warp":1.2,"soft":0.97,"glitch":0,"rgb":0.004,"dither":0.75,"grain":0.3,"warm":0,"glow":0.07,"rot":0.01}
+```
+
+What it means for the tickets:
+- Fine, heavily warped, soft-edged cells: organic shapes, not a visible 10 m grid (affects 06, 07).
+- Flicker at 0.05 Hz (one switch every 20 s), not the spec's 1–2 Hz: disagreement reads as slow drift. Spec change for ticket 07.
+- No glitch tear; only a faint colour split, strong dither and heavy grain carry the "glitch" (07).
+- Cold palette, almost no atmosphere, near-still rotation (06).
