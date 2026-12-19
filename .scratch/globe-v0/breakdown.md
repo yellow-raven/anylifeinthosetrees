@@ -14,8 +14,8 @@ Not yet published as tickets: step 4 of the skill (review the breakdown) comes f
 | 03 | Confirm licences and choose a basemap | HITL | None | Canopy Height v2 licence confirmed for publishing derived tiles; a satellite basemap whose licence allows use under the ground view. |
 | 04 | "Too small, too thin" cell state | AFK | 01 | The FAO area and width rule (patch over 0.5 ha, strips over 20 m wide). The new state appears on the map and its share in the summary JSON. |
 | 05 | Layer toggles and verdict header | AFK | 01 | Toggles FAO · Satellite · Canopy height · Disagreement (default Disagreement). Hovering a cell shows its three labels, e.g. "FAO: not forest (urban) · Satellite: tree cover · Canopy: 18 m". States plainly that land use was set by hand. |
-| 06 | Orbit view and the dive | AFK | 01 | Globe.gl dark Earth, the question "Any life in those trees?", markers read from a site list, hover shows the FAO verdict only, click flies down, hand-off to the ground view below the hand-off altitude, "Back to orbit", idle rotation paused in the ground view. |
-| 07 | Disagreement flicker and official visual language | AFK | 04, 05 | 1–2 Hz shader flicker on "Erased by use" and "Too small, too thin"; "Counted by rule" flat and still; static hatch under `prefers-reduced-motion`; cold palette, hard pixel edges and monospace labels for the official layers. |
+| 06 | Orbit view and the dive | AFK | 01 | Globe.gl dark Earth, the question "Any life in those trees?", markers read from a site list, hover shows the FAO verdict only, click flies down, hand-off to the ground view below the hand-off altitude, "Back to orbit", idle rotation paused in the ground view. Globe surface uses the chosen soft look (see Look decision). |
+| 07 | Disagreement flicker and official visual language | AFK | 04, 05 | Slow shader flicker (about 0.05 Hz) on "Erased by use" and "Too small, too thin"; cells go from soft to hard 10 m pixels as the visitor zooms into the ground view; "Counted by rule" flat and still; static hatch under `prefers-reduced-motion`; cold palette, hard pixel edges and monospace labels for the official layers. |
 | 08 | All three sites on the globe | AFK | 02, 06 | Pipeline runs for the real boundaries; three markers with FAO verdicts matching the spec's sites table; the plantation shows "Counted by rule"; any site where WorldCover differs from the expected "Tree cover" is flagged. |
 | 09 | Satellite basemap under the ground view | AFK | 03, 05 | The chosen basemap under the data layers, with its attribution. |
 | 10 | Toronto protection outline | AFK | 05 | Environmentally Significant Area / ravine protection boundary drawn on the Toronto ground view. (Open question: the spec lists this source but no toggle for it.) |
@@ -42,7 +42,8 @@ Chosen settings in [Globe shader knobs](https://claude.ai/artifact/Ab2V7q4SsUXu8
 ```
 
 What it means for the tickets:
-- Fine, heavily warped, soft-edged cells: organic shapes, not a visible 10 m grid (affects 06, 07).
+- Fine, heavily warped, soft-edged cells on the globe: organic shapes, not a visible 10 m grid (06).
+- Decided: soft on the globe, hard pixels in the ground view. The ground view blends from soft to hard 10 m pixels as the visitor zooms in, so the accounting grid shows only up close (07).
 - Flicker at 0.05 Hz (one switch every 20 s), not the spec's 1–2 Hz: disagreement reads as slow drift. Spec change for ticket 07.
 - No glitch tear; only a faint colour split, strong dither and heavy grain carry the "glitch" (07).
 - Cold palette, almost no atmosphere, near-still rotation (06).
