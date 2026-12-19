@@ -35,7 +35,7 @@ Chosen settings in [Globe shader knobs](https://claude.ai/artifact/Ab2V7q4SsUXu8
 ```
 
 What it means for the tickets:
-- Fine, heavily warped, soft-edged cells on the globe: organic shapes, not a visible 10 m grid (06).
+- Fine, heavily warped, soft-edged cells on the globe: organic shapes, not a visible 10 m grid (#7).
 - Decided: soft on the globe, hard pixels in the ground view. The ground view blends from soft to hard 10 m pixels as the visitor zooms in, so the accounting grid shows only up close (#8, #9).
 - Flicker at 0.05 Hz (one switch every 20 s), not the spec's 1–2 Hz: disagreement reads as slow drift. Spec change (#9).
 - No glitch tear; only a faint colour split, strong dither and heavy grain carry the "glitch" (#8, #9).
