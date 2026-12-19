@@ -11,6 +11,7 @@ Version 1 (MapLibre, panels, boxes) is in git history; dropped because it lost t
 Run locally:
 
     python3 build.py          # ~2 min; fetches only the box from public COGs, no accounts
+    python3 global.py         # ~4 min; four maps worldwide on a 0.1 degree grid from their overviews
     python3 world.py          # world texture: FAO forest share per country, land, country ids
     python3 -m http.server -d site 8765
 
@@ -25,3 +26,6 @@ WorldCover 2020 37 %, Esri 24 %, Meta CHM v2 (FAO thresholds) 24 %. 56 % of cell
 
 Shortcuts taken: land use is WorldCover built-up/cropland share in 1 km (>50 %), not a land-use map;
 Meta CHM v2 read from Meta's 10 m mean derivative, not the 1 m source; GLAD trees ≥5 m includes wetland trees.
+
+Version 4: organic surface everywhere driven by four global maps (WorldCover 2020/2021, Esri 2021, Meta CHM v2) on a 0.1° grid;
+FAO country shares only at the farthest zoom; hard squares only inside a lens around the cursor; zoom anchored under the cursor.
