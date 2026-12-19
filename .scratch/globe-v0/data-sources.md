@@ -44,3 +44,11 @@ Land use is mostly not visible from space: it comes from zoning, cadastres, agri
 | INEGI Uso de suelo y vegetación (Serie VII) | Mexico, 1:250,000 | Land use and vegetation incl. agriculture | Coffee as a class to check |
 | Corine Land Cover Colombia (IDEAM) | Colombia, 1:100,000 | Includes permanent crops, coffee reportedly a class | To check |
 | WDPA protected areas | Global | Protection status | Licence restricts redistribution |
+
+## FAO's own data (checked 2026-12-19)
+
+- **FRA 2025** (Global Forest Resources Assessment): country reports covering 1990–2025, with a data platform and an API (2026). National statistics, not a map. New "FRA 2025 – Terms and definitions" (2023) supersedes the FRA 2020 document the spec cites; differences to check. Source: https://www.fao.org/forest-resources-assessment/past-assessments/fra-2025/en
+- **FAOSTAT Land Use** (bulk CSV, no account: https://bulks-faostat.fao.org/production/Inputs_LandUse_E_All_Data.zip): one value per country per year from 1961, items include Forest land, Primary Forest, Planted Forest, Naturally regenerating forest, Cropland, Permanent crops, Agricultural land. Forest land, 1000 ha, 1990 → 2023: Canada 360,777 → 368,838; Mexico 71,804 → 66,521; Colombia 65,103 → 59,723.
+- **FRA 2020 Remote Sensing Survey**: "400 000 FRA remote sensing samples" interpreted by "more than 800 country experts from 126 countries" with JRC; the only FAO product applying the forest land-use definition spatially. Results at global and regional scale; whether sample-level data are published, and sample size, not found yet. Report: https://www.fao.org/3/cb7449en/cb7449en.pdf ; page: https://www.fao.org/forest-resources-assessment/remote-sensing/remote-sensing-survey/en
+- **FRA 2010 Remote Sensing Survey**: about 13,500 samples of 10 km × 10 km at each latitude/longitude intersection (~1% of land), Landsat around 1990, 2000, 2005; forest change of 5 ha or more.
+- No wall-to-wall FAO forest map was found. GLC-SHARE and FAO's geospatial catalogue could not be read.
