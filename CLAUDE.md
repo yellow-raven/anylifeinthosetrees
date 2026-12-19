@@ -2,7 +2,7 @@
 
 ### Issue tracker
 
-Issues live in this repo's GitHub Issues (`yellow-raven/anylifeinthosetrees`), managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Issues live in this repo's GitHub Issues (`yellow-raven/anylifeinthosetrees`), managed with `gh api` REST calls (not `gh issue`, which cloud sessions refuse). See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
