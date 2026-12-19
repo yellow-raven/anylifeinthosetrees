@@ -1,0 +1,68 @@
+{
+ "grid": [
+  3340,
+  3856
+ ],
+ "px_m": 40.0,
+ "corners": [
+  [
+   -80.0,
+   44.3
+  ],
+  [
+   -78.8,
+   44.3
+  ],
+  [
+   -78.8,
+   43.3
+  ],
+  [
+   -80.0,
+   43.3
+  ]
+ ],
+ "maps": [
+  {
+   "id": "hansen",
+   "label": "Hansen GFC: tree cover 2000 ≥10 %, not lost by 2021",
+   "share": 0.3142
+  },
+  {
+   "id": "glad",
+   "label": "GLAD land cover 2020: trees ≥5 m",
+   "share": 0.1891
+  },
+  {
+   "id": "wc21",
+   "label": "ESA WorldCover 2021: tree cover class",
+   "share": 0.3557
+  },
+  {
+   "id": "wc20",
+   "label": "ESA WorldCover 2020: tree cover class",
+   "share": 0.3722
+  },
+  {
+   "id": "esri",
+   "label": "Esri 10 m land cover 2021: trees",
+   "share": 0.2398
+  },
+  {
+   "id": "meta",
+   "label": "Meta canopy height v2: ≥5 m over >10 % of ~0.5 ha",
+   "share": 0.2386
+  }
+ ],
+ "count_hist": [
+  4966395,
+  649188,
+  519520,
+  476395,
+  463354,
+  438868,
+  1324147
+ ],
+ "canopy_not_forest_share": 0.0225,
+ "single_share": 0.318
+}

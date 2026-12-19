@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zoom prototype: Southern Ontario</title>
+<meta name="claude:search" content="Throwaway map prototype. A dark globe shows countries shaded by their official forest share; zooming in dissolves the borders into one soft forest layer, then into 30 m pixels where six forest maps agree or disagree about Southern Ontario. A bar at the bottom switches between three ways of showing the disagreement.">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;700&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0f0d;--ink:#e8efe9;--dim:#9aa8a0;--panel:rgba(11,15,13,.82);--line:rgba(232,239,233,.14);--green:#3fd28a;--amber:#d9a441;--violet:#b48cff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+#map{position:fixed;inset:0}
+.proto{position:fixed;top:12px;right:12px;font-size:13px;color:var(--dim);background:var(--panel);border:1px solid var(--line);padding:4px 10px;border-radius:6px}
+#stage{position:fixed;top:12px;left:12px;width:min(380px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;backdrop-filter:blur(6px)}
+#stage h1{font:700 22px/1.1 "Inter Tight",sans-serif;margin:0 0 6px}
+#stage p{margin:0;color:var(--dim);font-size:14px}
+#key{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px}
+#key span{display:inline-flex;align-items:center;gap:6px}
+#key i{width:12px;height:12px;border-radius:2px;display:inline-block}
+#probe{position:fixed;left:12px;bottom:104px;width:min(380px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:13px;display:none}
+#probe ol{list-style:none;margin:6px 0 0;padding:0}
+#probe li{display:flex;gap:8px;align-items:baseline}
+#probe b{width:2.2em;flex:none}
+.y{color:var(--green)}.n{color:#6f7c75}
+#bar{position:fixed;left:50%;bottom:44px;transform:translateX(-50%);display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px;max-width:calc(100vw - 24px);overflow-x:auto}
+#bar button{font:500 14px Inter,sans-serif;color:var(--ink);background:none;border:0;border-radius:999px;padding:0 14px;min-height:40px;white-space:nowrap;cursor:pointer}
+#bar button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#bar button:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+#zoom{position:fixed;right:12px;bottom:104px;font-size:13px;color:var(--dim);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 10px}
+#load{position:fixed;inset:0;display:grid;place-items:center;color:var(--dim);pointer-events:none}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="load">Loading six maps of Southern Ontario…</div>
+<div class="proto">Throwaway prototype</div>
+<div id="stage"><h1>Countries</h1><p></p><div id="key"></div></div>
+<div id="probe"></div>
+<div id="zoom"></div>
+<nav id="bar" aria-label="Variant"></nav>
+<script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<script>
+{
+const VARIANTS = [
+  {id:'agree', label:'A · How many maps agree'},
+  {id:'fault', label:'B · Where the definitions split'},
+  {id:'flicker', label:'C · One map at a time'},
+];
+const MAPS = [
+  ['Hansen', 'tree cover 2000 ≥10 %, not lost by 2021 (30 m)'],
+  ['GLAD', 'land cover 2020, trees ≥5 m (30 m)'],
+  ['WorldCover 2021', 'tree cover class (10 m)'],
+  ['WorldCover 2020', 'tree cover class, older algorithm (10 m)'],
+  ['Esri 2021', 'trees class (10 m)'],
+  ['Meta CHM v2', 'heights ≥5 m on >10 % of ~0.5 ha (10 m)'],
+];
+const BOX = [[-80.0,44.3],[-78.8,44.3],[-78.8,43.3],[-80.0,43.3]];
+const $ = id => document.getElementById(id);
+let variant = new URLSearchParams(location.search).get('variant');
+if (!VARIANTS.some(v => v.id === variant)) variant = 'agree';
+
+$('bar').innerHTML = VARIANTS.map(v => `<button id="v-${v.id}" aria-pressed="${v.id===variant}">${v.label}</button>`).join('');
+for (const v of VARIANTS) $('v-' + v.id).addEventListener('click', () => setVariant(v.id));
+
+const map = window.mapRef = new maplibregl.Map({
+  container: 'map',
+  style: {version: 8, sources: {}, layers: [{id: 'bg', type: 'background', paint: {'background-color': '#0b0f0d'}}]},
+  center: [-79.4, 43.8], zoom: 1.6, maxZoom: 14, attributionControl: false,
+});
+map.addControl(new maplibregl.AttributionControl({compact: true, customAttribution:
+  'Countries: Natural Earth · Forest share 2020: FAOSTAT · Hansen/UMD/Google/USGS/NASA GFC v1.11 · GLAD GLCLU 2020 · ESA WorldCover 2020, 2021 (CC BY 4.0) · Esri/Impact Observatory 2021 (CC BY 4.0) · Meta/WRI CHM v2 (CC BY 4.0)'}));
+
+const W = 3340, H = 3856;
+const deep = document.createElement('canvas'); deep.width = W; deep.height = H;
+const dctx = deep.getContext('2d');
+let data = null, img = null, step = 0, timer = null;
+
+// Merc helpers for hover lookup
+const mx = lon => lon * 20037508.342789244 / 180;
+const my = lat => Math.log(Math.tan((90 + lat) * Math.PI / 360)) * 6378137;
+const X0 = mx(-80), X1 = mx(-78.8), Y0 = my(43.3), Y1 = my(44.3);
+
+function paint() {
+  if (!data) return;
+  const d = data, o = img.data;
+  for (let i = 0, p = 0; i < d.length; i += 4, p += 4) {
+    const b = d[i], use = d[i + 1], water = d[i + 2];
+    let r = 0, g = 0, bl = 0, a = 0;
+    if (water) { r = 14; g = 26; bl = 40; a = 255; }
+    else if (variant === 'agree') {
+      const c = (b & 1) + (b >> 1 & 1) + (b >> 2 & 1) + (b >> 3 & 1) + (b >> 4 & 1) + (b >> 5 & 1);
+      if (c) { const t = c / 6; r = 217 - 154 * t | 0; g = 164 + 46 * t | 0; bl = 65 + 73 * t | 0; a = 60 + 195 * t | 0; }
+    } else if (variant === 'fault') {
+      const c = (b & 1) + (b >> 1 & 1) + (b >> 2 & 1) + (b >> 3 & 1) + (b >> 4 & 1) + (b >> 5 & 1);
+      if ((b & 32) && use) { r = 180; g = 140; bl = 255; a = 230; }
+      else if (c === 6) { r = 63; g = 210; bl = 138; a = 255; }
+      else if (c) { r = 217; g = 164; bl = 65; a = 70 + 30 * c; }
+    } else {
+      if (b >> step & 1) { r = 63; g = 210; bl = 138; a = 255; }
+    }
+    o[p] = r; o[p + 1] = g; o[p + 2] = bl; o[p + 3] = a;
+  }
+  dctx.putImageData(img, 0, 0);
+  const src = map.getSource('deep');
+  if (src) { src.play(); setTimeout(() => src.pause(), 120); map.triggerRepaint(); }
+}
+
+function setVariant(id) {
+  variant = id;
+  const u = new URL(location.href); u.searchParams.set('variant', id); history.replaceState(null, '', u);
+  for (const v of VARIANTS) $('v-' + v.id).setAttribute('aria-pressed', v.id === id);
+  clearInterval(timer); timer = null;
+  if (id === 'flicker' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    timer = setInterval(() => { step = (step + 1) % 6; paint(); stage(); }, 1600);
+  }
+  paint(); stage();
+}
+
+function stage() {
+  const z = map.getZoom();
+  $('zoom').textContent = 'zoom ' + z.toFixed(1);
+  let h, p, key = [];
+  if (z < 4.5) {
+    h = 'One answer per country';
+    p = 'Each country is shaded by the forest share it reports to FAO for 2020. Borders are the only thing these numbers are drawn on.';
+    key = [['#14261c', 'little forest'], ['#3fd28a', 'mostly forest'], ['#2a2f2c', 'no FAO figure']];
+  } else if (z < 8.5) {
+    h = 'One definition, no borders';
+    p = 'Borders dissolve. One definition now: FAO cover threshold (>10 %) on Hansen tree cover for 2000, as a share of each ~1 km cell. Only this 100 km box is drawn.';
+    key = [['rgba(120,214,150,.25)', 'some'], ['rgb(120,214,150)', 'all of the cell']];
+  } else if (variant === 'agree') {
+    h = 'Six maps, one cell at a time';
+    p = 'Each 30 m cell is coloured by how many of six maps call it forest, each by its own definition. Hover a cell to see who says what.';
+    key = [['rgba(217,164,65,.5)', '1 of 6'], ['rgb(140,187,101)', '3 of 6'], ['#3fd28a', '6 of 6']];
+  } else if (variant === 'fault') {
+    h = 'Where the definitions split';
+    p = 'Green: all six agree it is forest. Amber: some do. Violet: canopy ≥5 m on mostly built-up or farmed land, which FAO would not count as forest.';
+    key = [['#3fd28a', 'all six'], ['rgb(217,164,65)', 'some'], ['#b48cff', 'canopy, not forest']];
+  } else {
+    h = MAPS[step][0];
+    p = 'Every 1.6 s the next map takes over. Cells that stay lit, all maps agree on; cells that blink are in dispute. Now: ' + MAPS[step][1] + '.';
+    key = MAPS.map((m, i) => [i === step ? '#3fd28a' : '#2a2f2c', m[0]]);
+  }
+  $('stage').querySelector('h1').textContent = h;
+  $('stage').querySelector('p').textContent = p;
+  $('key').innerHTML = key.map(([c, t]) => `<span><i style="background:${c}"></i>${t}</span>`).join('');
+}
+
+map.on('load', async () => {
+  map.setProjection({type: 'globe'});
+  const abs = f => new URL(f, location.href).href;
+  const [countries, lakes, raw] = await Promise.all([
+    fetch(abs('countries.json')).then(r => r.json()),
+    fetch(abs('lakes.json')).then(r => r.json()),
+    fetch(abs('data.png')).then(r => r.blob()),
+  ]);
+  map.addSource('countries', {type: 'geojson', data: countries});
+  map.addSource('lakes', {type: 'geojson', data: lakes});
+  map.addLayer({id: 'country-fill', type: 'fill', source: 'countries', paint: {
+    'fill-color': ['case', ['<', ['get', 'forest'], 0], '#2a2f2c',
+      ['interpolate', ['linear'], ['get', 'forest'], 0, '#14261c', 0.35, '#1f7a4c', 0.7, '#3fd28a']],
+    'fill-opacity': ['interpolate', ['linear'], ['zoom'], 3, 1, 4.2, 0.55, 6.5, 0]}});
+  map.addLayer({id: 'country-line', type: 'line', source: 'countries', paint: {
+    'line-color': '#0b0f0d', 'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.6, 4, 2.5],
+    'line-opacity': ['interpolate', ['linear'], ['zoom'], 2.5, 1, 4.5, 0]}});
+  map.addSource('single', {type: 'image', url: abs('single.png'), coordinates: BOX});
+  map.addLayer({id: 'single', type: 'raster', source: 'single', paint: {
+    'raster-resampling': 'linear', 'raster-fade-duration': 0,
+    'raster-opacity': ['interpolate', ['linear'], ['zoom'], 4, 0, 5.5, 1, 8.5, 1, 9.8, 0]}});
+
+  const bmp = await createImageBitmap(raw, {colorSpaceConversion: 'none', premultiplyAlpha: 'none'});
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const cx = c.getContext('2d', {willReadFrequently: true}); cx.drawImage(bmp, 0, 0);
+  data = cx.getImageData(0, 0, W, H).data;
+  img = dctx.createImageData(W, H);
+  map.addSource('deep', {type: 'canvas', canvas: deep, coordinates: BOX, animate: false});
+  map.addLayer({id: 'deep', type: 'raster', source: 'deep', paint: {
+    'raster-resampling': 'nearest', 'raster-fade-duration': 0,
+    'raster-opacity': ['interpolate', ['linear'], ['zoom'], 8.5, 0, 9.8, 1]}});
+  map.addLayer({id: 'lakes', type: 'line', source: 'lakes', paint: {'line-color': '#3b5568', 'line-width': 1,
+    'line-opacity': ['interpolate', ['linear'], ['zoom'], 3, 0, 5, 0.8, 9, 0.3]}});
+  $('load').remove();
+  setVariant(variant);
+});
+map.on('zoom', stage);
+
+map.on('mousemove', e => {
+  const pr = $('probe');
+  if (!data || map.getZoom() < 9) { pr.style.display = 'none'; return; }
+  const x = Math.floor((mx(e.lngLat.lng) - X0) / (X1 - X0) * W);
+  const y = Math.floor((Y1 - my(e.lngLat.lat)) / (Y1 - Y0) * H);
+  if (x < 0 || y < 0 || x >= W || y >= H) { pr.style.display = 'none'; return; }
+  const i = (y * W + x) * 4, b = data[i], use = data[i + 1], water = data[i + 2];
+  if (water) { pr.style.display = 'block'; pr.textContent = 'Water.'; return; }
+  const n = MAPS.filter((_, k) => b >> k & 1).length;
+  const lu = use === 1 ? 'Mostly built-up around here (WorldCover, 1 km)' : use === 2 ? 'Mostly cropland around here (WorldCover, 1 km)' : 'Neither mostly built-up nor mostly cropland';
+  pr.innerHTML = `<strong>${n} of 6 say forest</strong> · ${e.lngLat.lat.toFixed(4)}, ${e.lngLat.lng.toFixed(4)}<ol>` +
+    MAPS.map((m, k) => `<li><b class="${b >> k & 1 ? 'y' : 'n'}">${b >> k & 1 ? 'yes' : 'no'}</b><span>${m[0]}: ${m[1]}</span></li>`).join('') +
+    `</ol><p style="margin:6px 0 0;color:var(--dim)">${lu}</p>`;
+  pr.style.display = 'block';
+});
+}
+</script>
+</body>
+</html>
