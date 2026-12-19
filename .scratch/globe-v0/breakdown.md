@@ -29,6 +29,17 @@ Made with Matt Pocock's `to-tickets` skill and published as GitHub issues with n
 | [#21](https://github.com/yellow-raven/anylifeinthosetrees/issues/21) | Data quality toggle | AFK | #9, #20 |
 | [#22](https://github.com/yellow-raven/anylifeinthosetrees/issues/22) | Satellites in orbit | AFK | #7 |
 
+## Draft tickets (awaiting review)
+
+| # | Title | Type | Version | Blocked by | What it delivers |
+|---|---|---|---|---|---|
+| 23 | Other maps of the same cells | AFK | v0 | #5 | Pipeline pulls Hansen v1.11, GLAD 2020, Esri/Impact Observatory 2021, WorldCover 2020, NTEMS (Ontario sites) and JRC TMF (coffee site, if in range); reads each with its own definition of forest or trees; writes a yes/no per map per cell and a count to the summary JSON. The verdict header lists each map's answer and year. Licences confirmed (NTEMS still open); JRC GFC2020 and IDEAM checked and added if no account is needed. |
+| 24 | "How many maps call this forest" layer | AFK | v0 | #9, #23 | A toggle where the agreement count ("4 of 7 maps say forest") is drawn as dither density, like data quality; WorldCover 2020 versus 2021 shown as the algorithm-change case with ESA's own statement. |
+| 25 | Time slider per site | AFK | v0 or v1 | #23 | A slider from 1984 or 2000 to 2024 stepping through the years each map covers: Hansen loss year, Esri yearly, WorldCover 2020/2021, NTEMS for Ontario. Header and agreement count follow the chosen year. |
+| 26 | Canopy height side by side, with uncertainty | AFK | v1 | #5 | Meta v1, Meta v2 and ETH 2020 heights per cell in the header, with ETH's per-pixel standard deviation; GEDI lidar footprints as dots where a laser measured the trees. ETH no-account access to the SD layer and GEDI login confirmed first. |
+
+If 23–25 are v0, the visitor test (#19) also waits on them. v1 tickets go in a separate "Globe v1" milestone.
+
 Ontario lidar elevation: v1, no ticket.
 
 ## Look decision (from the shader lab)
