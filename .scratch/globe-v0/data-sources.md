@@ -26,3 +26,21 @@ Checked against the source pages on 2026-12-19. "Unchecked" = page could not be 
 | JRC Tropical Moist Forest | 1990–2025 | 30 m | undisturbed / degraded forest, deforestation and regrowth year | no account | free, no restriction (Copernicus) |
 | JRC Global Forest Cover 2020 (EUDR reference) | 2020 | unchecked | forest / not forest for EUDR | unchecked (page needs JavaScript) | unchecked |
 | Colombia IDEAM SMByC | unchecked | unchecked | national forest / non-forest and deforestation | unchecked (server down) | unchecked |
+
+## Land use (candidates, from memory, not yet checked against sources)
+
+Land use is mostly not visible from space: it comes from zoning, cadastres, agricultural surveys and mapping communities, so it is local, uneven, and disagrees too.
+
+| Dataset | Scope | What it says about use | Notes to check |
+|---|---|---|---|
+| GHSL Degree of Urbanisation (JRC) | Global, ~1 km; built-up surface ~10 m | Urban centre / urban cluster / rural | Proxy for "predominantly urban"; open licence to confirm |
+| OpenStreetMap landuse tags | Global, uneven | landuse=residential/farmland/orchard/forest, leisure=park; landuse=forest (use) vs natural=wood (cover) | ODbL (share-alike on derived databases) |
+| GLAD cropland 2000–2019; ESA WorldCereal 2021 | Global, 30 m / 10 m | Cropland (annual crops) | Tree crops and agroforestry largely missed |
+| MapSPAM (IFPRI) | Global, ~10 km | Crop areas by crop, incl. arabica and robusta coffee | Statistics allocated to pixels, coarse |
+| WRI Spatial Database of Planted Trees | Many countries | Plantation and tree-crop polygons with species | Coverage of Canada, Mexico, Colombia to check |
+| City of Toronto zoning and Official Plan land use | Toronto | Legal land-use designation | Open Government Licence – Toronto |
+| Ontario SOLRIS | Southern Ontario | Land use incl. plantations | Christmas tree farms as a class to check |
+| AAFC Annual Crop Inventory | Canada, 30 m | Crop type per year | Christmas trees / nursery class to check |
+| INEGI Uso de suelo y vegetación (Serie VII) | Mexico, 1:250,000 | Land use and vegetation incl. agriculture | Coffee as a class to check |
+| Corine Land Cover Colombia (IDEAM) | Colombia, 1:100,000 | Includes permanent crops, coffee reportedly a class | To check |
+| WDPA protected areas | Global | Protection status | Licence restricts redistribution |
