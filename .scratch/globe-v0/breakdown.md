@@ -24,15 +24,10 @@ Made with Matt Pocock's `to-tickets` skill and published as GitHub issues with n
 | [#16](https://github.com/yellow-raven/anylifeinthosetrees/issues/16) | Phone layout | AFK | #5, #7, #14 |
 | [#17](https://github.com/yellow-raven/anylifeinthosetrees/issues/17) | Intro text | HITL | #7 |
 | [#18](https://github.com/yellow-raven/anylifeinthosetrees/issues/18) | Public link | HITL | #3 |
-| [#19](https://github.com/yellow-raven/anylifeinthosetrees/issues/19) | Visitor test and fixes | HITL | #9, #10, #11, #15, #16, #17, #18 |
-
-## Proposed additions (awaiting review)
-
-| # | Title | Type | Blocked by | What it delivers |
-|---|---|---|---|---|
-| 20 | Satellite passes, clouds and precision per site | AFK | #3 | Pipeline queries the Sentinel-2 scene catalogue (Earth Search STAC) for every 2021 pass over each site with its cloud cover; the ground view shows "Sentinel-2 passed over this ravine N times in 2021; X% were cloudy", each layer's resolution and date side by side, and WorldCover's published 76.7% overall accuracy. |
-| 21 | Data quality toggle | AFK | #9, #20 | A toggle where fewer clear passes show as sparser dither, so confidence reads as density, not as a new colour. |
-| 22 | Satellites in orbit | AFK | #7 | Toggle on the globe: Sentinel-1, Sentinel-2 and the canopy imagery satellites on real orbits (satellite.js, orbital elements fetched at build time), faint ground tracks, swath sweeping a site on a pass; frozen under reduced motion; off by default. |
+| [#19](https://github.com/yellow-raven/anylifeinthosetrees/issues/19) | Visitor test and fixes | HITL | #9, #10, #11, #15, #16, #17, #18, #20, #21, #22 |
+| [#20](https://github.com/yellow-raven/anylifeinthosetrees/issues/20) | Satellite passes, clouds and precision per site | AFK | #3 |
+| [#21](https://github.com/yellow-raven/anylifeinthosetrees/issues/21) | Data quality toggle | AFK | #9, #20 |
+| [#22](https://github.com/yellow-raven/anylifeinthosetrees/issues/22) | Satellites in orbit | AFK | #7 |
 
 Ontario lidar elevation: v1, no ticket.
 
