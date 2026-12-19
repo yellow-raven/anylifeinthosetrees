@@ -67,7 +67,7 @@ float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
 float fbm(vec3 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*n3(p);p*=2.03;a*=.5;}return s;}
 float fb2(vec3 p){return .5*n3(p)+.25*n3(p*2.03)+.125;}
 const vec3 MOSS=vec3(.36,.56,.43),DARK=vec3(.22,.25,.23),HOT=vec3(.88,.45,.35),OCHRE=vec3(.79,.70,.35),COLD=vec3(.56,.71,.81),OCEAN=vec3(.03,.05,.06);
-vec3 warpd(vec3 w,float F){return vec3(fb2(w*F+T*.03),fb2(w*F+7.1-T*.02),fb2(w*F+3.7))-.5;}
+vec3 warpd(vec3 w,float F){return vec3(fb2(w*F+T*.008),fb2(w*F+7.1-T*.006),fb2(w*F+3.7))-.5;}
 vec3 scene(vec2 p,vec2 fc){
  vec2 q=p/uS;float r=length(q);
  vec3 bg=vec3(.02,.03,.025);
@@ -76,74 +76,67 @@ vec3 scene(vec2 p,vec2 fc){
  float cl=cos(uC.y),sl=sin(uC.y),co=cos(uC.x),so=sin(uC.x);
  vec3 a=vec3(n.x,n.y*cl+n.z*sl,-n.y*sl+n.z*cl);
  vec3 w=vec3(a.x*co+a.z*so,a.y,-a.x*so+a.z*co);
- // octave-blended scale so the texture keeps its size on screen while zooming
  float oc=floor(uL),fr=fract(uL),F=exp2(oc);
- float deep=smoothstep(8.,10.5,uL);
- vec3 d=mix(warpd(w,2.6*F),warpd(w,5.2*F),fr);
- vec3 ww=normalize(w+d*uWarp*.16/(F*(1.+fr))*mix(1.,.2,deep));
+ // warp lives on the globe only, and fades out as soon as you start going down
+ vec3 ww=normalize(w+warpd(w,2.6)*uWarp*.16*(1.-smoothstep(.4,2.2,uL)));
  float lat=asin(clamp(ww.y,-1.,1.)),lon=atan(ww.x,ww.z);
  float lit=mix(dot(n,normalize(vec3(-.5,.4,.8)))*.6+.62,1.,smoothstep(1.5,3.5,uL));
- // country layer
- vec2 uv=vec2(lon/(2.*PI)+.5,.5-lat/PI);
+ // big square pixels: 0.03 rad across on the globe, each zoom step splits them in four, never finer than the 30 m data
+ float cs=max(.03/F,4.6e-6);
+ float ci=floor(lat/cs),latc=(ci+.5)*cs,cosc=max(cos(latc),.02);
+ float cj=floor(lon*cosc/cs),lonc=(cj+.5)*cs/cosc;
+ vec2 cid=vec2(cj,ci),cf=vec2(fract(lon*cosc/cs),fract(lat/cs));
+ vec3 cd=vec3(cos(latc)*sin(lonc),sin(latc),cos(latc)*cos(lonc));
+ vec2 uv=vec2(lonc/(2.*PI)+.5,.5-latc/PI);
  vec4 c=texture2D(uWorld,uv);
- float v=mix(.62*fbm(ww*6.*F)+.38*fbm(ww*22.*F),.62*fbm(ww*12.*F)+.38*fbm(ww*44.*F),fr);
- if(c.g<.5+(v-.5)*.6*smoothstep(3.,6.,uL))return OCEAN*lit;
+ vec3 col;
+ if(c.g<.5){col=OCEAN;}
+ else{
  float share=c.r*255./250.;
- // cells (for flicker phase): uCell across the globe, finer as you go down
- vec2 cell=floor(vec2(lon,lat)*260.*F/PI);
- float ph=h2(cell)*uDesync;
- float frac=share,mode=0.;
+ float ph=h2(cid)*uDesync;
+ float frac=share;
  // Southern Ontario
- float my=log(tan(PI/4.+lat/2.));
- vec2 bu=vec2((lon-uBox.x)/(uBox.y-uBox.x),(uBox.w-my)/(uBox.w-uBox.z));
+ float my=log(tan(PI/4.+latc/2.));
+ vec2 bu=vec2((lonc-uBox.x)/(uBox.y-uBox.x),(uBox.w-my)/(uBox.w-uBox.z));
  float inside=step(0.,min(min(bu.x,1.-bu.x),min(bu.y,1.-bu.y)));
- float edge=min(min(bu.x,1.-bu.x),min(bu.y,1.-bu.y))+(fbm(vec3(bu*2.6,T*.015))-.5)*.55;
+ float edge=min(min(bu.x,1.-bu.x),min(bu.y,1.-bu.y))+(fbm(vec3(bu*2.6,1.))-.5)*.55;
  float mask=smoothstep(.02,.16,edge)*uReady*inside;
- float into=mask*smoothstep(3.4,5.4,uL);
+ float into=step(h2(cid+11.),mask*smoothstep(3.4,5.4,uL));
  float bits=0.,use=0.,water=0.;
  if(into>0.){
-  float s1=texture2D(uSingle,bu).a;
-  frac=mix(share,s1,into);
+  frac=texture2D(uSingle,bu).a;
   vec4 dd=texture2D(uData,bu);
   bits=floor(dd.r*255.+.5);use=floor(dd.g*255.+.5);water=dd.b;
-  vec2 dc=floor(bu*uGrid);ph=h2(dc)*uDesync+h2(dc+9.)*.1;
  }
- float vn=smoothstep(.3,.7,mix(h2(cell),v,uSoft*.85));
+ float v=mix(.62*fbm(cd*6.*F)+.38*fbm(cd*22.*F),.62*fbm(cd*12.*F)+.38*fbm(cd*44.*F),fr);
+ float vn=smoothstep(.3,.7,mix(h2(cid),v,uSoft*.85));
  float fv=1.-pow(1.-clamp(frac,0.,1.),1.7); // perceptual lift: the share reads as presence, the exact number is on hover
- // soft states from the fraction: moss below it, dark above, flickering flecks at the margin
- vec3 col;
+ // slow, soft breathing instead of blinking; almost still near the ground
+ float k=.5+(sin(2.*PI*(T*uHz+ph))*.5)*mix(1.,.25,smoothstep(5.,9.,uL));
  float m=vn-fv;
- float on=step(.5,fract(T*uHz+ph));
  if(m<-.07)col=MOSS;
- else if(m<0.)col=mix(OCHRE,MOSS,on);
- else if(m<.06)col=mix(HOT,DARK,on);
+ else if(m<0.)col=mix(MOSS,OCHRE,k);
+ else if(m<.06)col=mix(DARK,HOT,k);
  else col=DARK;
- // hard states from the six maps
- float hard=into*step(.5,h2(floor(fc/2.)+5.)*0.+1.)*smoothstep(7.6,9.4,uL);
+ float hard=into*step(h2(cid+5.),smoothstep(7.6,9.4,uL));
  if(hard>0.){
   float cnt=0.,b=bits,b0=0.,b5=0.;
-  for(int k=0;k<6;k++){float x=mod(b,2.);if(k==0)b0=x;if(k==5)b5=x;cnt+=x;b=floor(b/2.);}
-  vec3 h;
-  if(water>.5)h=OCEAN;
-  else if(b5>.5&&use>.5&&cnt<5.5)h=mix(HOT,DARK,on);          // canopy erased by land use
-  else if(cnt>5.5)h=MOSS;                                     // all six: forest
-  else if(cnt<.5)h=DARK;                                      // all six: not forest
-  else if(b0>.5&&cnt<2.5&&b5<.5)h=COLD;                       // counted by rule (FAO threshold on Hansen), little canopy
-  else h=mix(OCHRE,MOSS,on);                                  // the maps disagree
-  vec2 fr2=fract(bu*uGrid);
-  h*=mix(1.,.9+.1*step(.07,min(fr2.x,fr2.y)),smoothstep(10.,11.,uL));
-  float g=step(h2(floor(fc/2.)+11.),hard);
-  col=mix(col,h,g);
+  for(int i=0;i<6;i++){float x=mod(b,2.);if(i==0)b0=x;if(i==5)b5=x;cnt+=x;b=floor(b/2.);}
+  if(water>.5)col=OCEAN;
+  else if(b5>.5&&use>.5&&cnt<5.5)col=mix(DARK,HOT,k);   // canopy erased by land use
+  else if(cnt>5.5)col=MOSS;                             // all six: forest
+  else if(cnt<.5)col=DARK;                              // all six: not forest
+  else if(b0>.5&&cnt<2.5&&b5<.5)col=COLD;               // counted by rule (FAO threshold on Hansen), little canopy
+  else col=mix(MOSS,OCHRE,k);                           // the maps disagree
  }
- col*=.85+.3*fbm(ww*14.*F)*uSoft*(1.-.6*deep);
- // borders: faint, and they let go grain by grain
- float px=2.25/(min(R.x,R.y)*uS);
- vec2 o=vec2(px*1.2/max(cos(lat),.05)/(2.*PI),px*1.2/PI);
- float id=c.b,bd=0.;
- vec4 e1=texture2D(uWorld,uv+vec2(o.x,0.)),e2=texture2D(uWorld,uv-vec2(o.x,0.)),e3=texture2D(uWorld,uv+vec2(0.,o.y)),e4=texture2D(uWorld,uv-vec2(0.,o.y));
- bd=max(max(step(.002,abs(e1.b-id))*step(.5,e1.g),step(.002,abs(e2.b-id))*step(.5,e2.g)),max(step(.002,abs(e3.b-id))*step(.5,e3.g),step(.002,abs(e4.b-id))*step(.5,e4.g)));
- float keep=1.-step(h2(floor(fc/2.)+3.),smoothstep(1.2,3.6,uL));
- col=mix(col,OCEAN,bd*keep*.75);
+ col*=.92+.16*h2(cid+21.);
+ // borders: drawn on pixel edges, letting go pixel by pixel
+ vec4 er=texture2D(uWorld,vec2((lonc+cs/cosc)/(2.*PI)+.5,uv.y)),eu=texture2D(uWorld,vec2(uv.x,.5-(latc+cs)/PI));
+ float bd=max(step(.002,abs(er.b-c.b))*step(.5,er.g)*step(.8,cf.x),step(.002,abs(eu.b-c.b))*step(.5,eu.g)*step(.8,cf.y));
+ float keep=1.-step(h2(cid+3.),smoothstep(1.2,3.6,uL));
+ col=mix(col,OCEAN,bd*keep*.8);
+ }
+ col*=.86+.14*step(.08,min(cf.x,cf.y));
  return col*lit;}
 float bayer(vec2 p){p=mod(floor(p),4.);
  float m=p.x==0.?(p.y==0.?0.:p.y==1.?12.:p.y==2.?3.:15.):p.x==1.?(p.y==0.?8.:p.y==1.?4.:p.y==2.?11.:7.):p.x==2.?(p.y==0.?2.:p.y==1.?14.:p.y==2.?1.:13.):(p.y==0.?10.:p.y==1.?6.:p.y==2.?9.:5.);
@@ -154,7 +147,7 @@ void main(){
  vec3 c;
  if(uL<3.){vec2 o=vec2(uRgb,0.);c=vec3(scene(p+o,f).r,scene(p,f).g,scene(p-o,f).b);}
  else c=scene(p,f);
- c+=(h2(f+fract(T)*91.)-.5)*uGrain;
+ c+=(h2(f)-.5)*uGrain*.7;
  float lv=mix(64.,3.,uDither);
  c=floor(c*lv+bayer(f))/lv;
  gl_FragColor=vec4(c,1.);}`;
@@ -192,7 +185,7 @@ const ro = new ResizeObserver(size); ro.observe(cv); size();
 const S = () => Math.pow(2, L) * 0.9;
 const radPerCss = () => 2.25 / (Math.min(cv.clientWidth, cv.clientHeight) * S());
 const interact = () => { if (!touched) { touched = 1; $('hint').style.opacity = 0; } };
-const zoomBy = d => { Lt = Math.max(0, Math.min(12, Lt + d)); interact(); };
+const zoomBy = d => { Lt = Math.max(0, Math.min(13, Lt + d)); interact(); };
 cv.addEventListener('wheel', e => { e.preventDefault(); zoomBy(-e.deltaY * (e.deltaMode ? 0.05 : 0.0022)); }, {passive:false});
 const pts = new Map(); let pinch = 0;
 cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); });
@@ -220,7 +213,8 @@ const n3 = (x, y, z) => { const ix = Math.floor(x), iy = Math.floor(y), iz = Mat
   fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy); fz = fz * fz * (3 - 2 * fz); const m = (a, b, t) => a + (b - a) * t, H = (a, b, c) => h3(ix + a, iy + b, iz + c);
   return m(m(m(H(0,0,0), H(1,0,0), fx), m(H(0,1,0), H(1,1,0), fx), fy), m(m(H(0,0,1), H(1,0,1), fx), m(H(0,1,1), H(1,1,1), fx), fy), fz); };
 const fb2 = (x, y, z) => .5 * n3(x, y, z) + .25 * n3(x * 2.03, y * 2.03, z * 2.03) + .125;
-const warpd = (w, F) => [fb2(w[0]*F+t*.03, w[1]*F+t*.03, w[2]*F+t*.03) - .5, fb2(w[0]*F+7.1-t*.02, w[1]*F+7.1-t*.02, w[2]*F+7.1-t*.02) - .5, fb2(w[0]*F+3.7, w[1]*F+3.7, w[2]*F+3.7) - .5];
+const warpd = (w, F) => [fb2(w[0]*F+t*.008, w[1]*F+t*.008, w[2]*F+t*.008) - .5, fb2(w[0]*F+7.1-t*.006, w[1]*F+7.1-t*.006, w[2]*F+7.1-t*.006) - .5, fb2(w[0]*F+3.7, w[1]*F+3.7, w[2]*F+3.7) - .5];
+const sstep = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
 const lookAt = (x, y) => {
   const m = Math.min(cv.clientWidth, cv.clientHeight);
   const qx = (x - cv.clientWidth / 2) / m * 2.25 / S(), qy = -(y - cv.clientHeight / 2) / m * 2.25 / S();
@@ -228,10 +222,11 @@ const lookAt = (x, y) => {
   const nz = Math.sqrt(1 - r2), cl = Math.cos(lat0), sl = Math.sin(lat0), co = Math.cos(lon0), so = Math.sin(lon0);
   const ay = qy * cl + nz * sl, az = -qy * sl + nz * cl;
   const w = [qx * co + az * so, ay, -qx * so + az * co];
-  const oc = Math.floor(L), fr = L - oc, F = 2 ** oc, deep = Math.min(1, Math.max(0, (L - 8) / 2.5));
-  const d0 = warpd(w, 2.6 * F), d1 = warpd(w, 5.2 * F), k = (reduce ? 0 : LOOK.warp) * .16 / (F * (1 + fr)) * (1 - .8 * (deep * deep * (3 - 2 * deep)));
-  const ww = w.map((v, i) => v + (d0[i] + (d1[i] - d0[i]) * fr) * k), l = Math.hypot(...ww);
-  return [Math.atan2(ww[0], ww[2]), Math.asin(Math.max(-1, Math.min(1, ww[1] / l)))];
+  const d = warpd(w, 2.6), k = (reduce ? 0 : LOOK.warp) * .16 * (1 - sstep(.4, 2.2, L));
+  const ww = w.map((v, i) => v + d[i] * k), l = Math.hypot(...ww);
+  const lon = Math.atan2(ww[0], ww[2]), lat = Math.asin(Math.max(-1, Math.min(1, ww[1] / l)));
+  const cs = Math.max(.03 / 2 ** Math.floor(L), 4.6e-6), latc = (Math.floor(lat / cs) + .5) * cs, cosc = Math.max(Math.cos(latc), .02);
+  return [(Math.floor(lon * cosc / cs) + .5) * cs / cosc, latc];
 };
 const pct = x => Math.round(x * 100) + ' %';
 const read = () => {
