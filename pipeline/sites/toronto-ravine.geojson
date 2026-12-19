@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "id": "toronto-ravine",
+    "name": "Toronto ravine (provisional: Glen Stewart Ravine area)",
+    "provisional": true,
+    "note": "A 1 km square around Glen Stewart Ravine, until issue #2 draws the real boundary."
+  },
+  "geometry": {
+    "type": "Polygon",
+    "coordinates": [[
+      [-79.2992, 43.6745], [-79.2868, 43.6745], [-79.2868, 43.6835], [-79.2992, 43.6835], [-79.2992, 43.6745]
+    ]]
+  }
+}
