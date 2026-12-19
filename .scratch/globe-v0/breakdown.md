@@ -66,3 +66,51 @@ What it means for the tickets:
 - Flicker at 0.05 Hz (one switch every 20 s), not the spec's 1–2 Hz: disagreement reads as slow drift. Spec change (#9).
 - No glitch tear; only a faint colour split, strong dither and heavy grain carry the "glitch" (#8, #9).
 - Cold palette, almost no atmosphere, near-still rotation (#7).
+
+## Lessons from the Southern Ontario zoom prototype (proposed, not yet applied to the issues)
+
+Prototype: [Zoom prototype: Southern Ontario](https://claude.ai/artifact/M4vvNa8FR4Zvn7ycpG29H9), code in `prototypes/zoom-ontario/`. Tested only in a software renderer so far.
+
+### Architecture
+1. **One WebGL2 fragment shader draws globe and ground in one continuous zoom.** No MapLibre or Globe.gl hand-off was needed, and float precision held down to 30 m. This answers most of #6; what is left is a performance check on real phones and GPUs.
+2. **Site data as textures, not tiles.** Per site: one bitmask texture (which maps call each cell forest, plus land use and water) and per-map 0/255 textures whose GPU mipmaps give "% forest in any square" at any zoom. Site files: ~4 MB bitmask + ~4.4 MB fractions for 100 × 100 km at 40 m. Static hosting still holds; the PMTiles pyramid is not needed for v0.
+3. **Shader for the look, CPU for the truth.** Hover figures are counted exactly from the same data in JavaScript; the shader uses mipmap approximations. Keep that split.
+4. **Global context without Earth Engine is feasible for four maps.** WorldCover 2020/2021, Esri 2021 and Meta CHM v2 read from their overviews onto a 0.1° grid in ~3 min (sampled percentages; Meta threshold on averaged heights). Hansen and GLAD have no overviews: global needs Earth Engine or ~1 TB.
+5. **Gotchas to put in the pipeline ticket:** Natural Earth leaves France and Norway as -99 (use ISO_N3_EH); "no FAO figure" must be its own state; decode PNGs with colour conversion off; GLAD GLCLU tree classes are 25–48 and 125–148 (3 m to >25 m); Meta's 10 m derivative is mean height (v1 was p95) and water is 0 m, not no-data.
+6. **Grid:** the prototype used one 40 m web-mercator grid for all maps. The spec says 10 m cells. Decide per site whether 10 m (WorldCover, Esri, Meta native) or 30 m (Hansen, GLAD native) is the unit visitors read.
+
+### Design
+7. **Warp the texture, never the geography.** A screen-sized warp made the ground slide on every zoom. Organic shapes must come from noise fixed to the ground, blended over several octaves so detail grows in instead of morphing.
+8. **0.05 Hz is still too much flicker when thousands of cells disagree.** Use a slow sine fade, damp it near the ground, keep grain static.
+9. **Soft everywhere; hard pixels only where the visitor asks.** Revises "soft on the globe, hard in the ground view": the ground stays organic and only the square under the cursor (or a lens; undecided) turns into hard pixels. Pixels should be big (25–50 px) and halve per zoom step.
+10. **No panels, boxes, legends or narrated stages.** Exact figures appear only beside the cursor. This conflicts with the verdict header (#5), the intro text (#17) and possibly the drawer (#14).
+11. **Honesty rules:** moss must equal the measured fraction (no visual lift); places with no figure look different from places with low forest; FAO country shares only at the farthest zoom, measured data takes over within the first zoom step.
+12. **Zoom stays anchored under the cursor; no automatic drift** towards a site. Sites are reached by a link or by searching.
+13. **Colour meanings that worked:** moss (forest), dark (not), ochre speckle (maps disagree), salmon (canopy the land-cover maps or FAO land use do not count), hollow grey (no figure).
+14. **Touch has no hover**: reading needs tap-and-hold or a fixed reticle on phones (#16).
+
+### Plan and content
+15. **The prototype drifted from the brief**: it shows maps disagreeing with each other, not FAO's definition disagreeing with them. The FAO verdict per cell (#1, #4, draft #27) stays the centre; map-vs-map agreement (#23, #24) is context and comes after.
+16. **The ravines must be the landing place, with a number:** hectares inside the ravine protection area that meet FAO's tree thresholds but are excluded as urban. Move #12 earlier and give it that figure.
+17. **The clearcut half of the headline needs a boreal site** with Hansen loss drawn as "still forest according to FAO" (temporarily unstocked). Make sure #2 picks one.
+18. **The EUDR's own map (JRC GFC2020)** is not loaded and its access is unchecked.
+
+### Proposed ticket changes
+| Issue | Change |
+|---|---|
+| #1 Pipeline | Output textures (bitmask + per-map fractions) and a summary JSON; add Hansen loss year; gotchas from lesson 5; decide 10 m vs 30 m. |
+| #3 First browser slice | Single WebGL2 shader instead of MapLibre; hover readout instead of panels. |
+| #5 Layer toggles and verdict header | Rewrite as "Hover readout": figures beside the cursor, no header box; toggles reduced to keys or dots, if any. |
+| #6 MapLibre vs Globe.gl | Close as answered by the prototype, or narrow to "Renderer check on real phones and GPUs". |
+| #7 Orbit view and dive | One continuous zoom anchored under the cursor; FAO country shares from afar dissolving within the first step; warp in the texture only. |
+| #8 Chosen look on the ravine | Mostly done; narrow to the hover choice (one square, lens, figures only), HITL. |
+| #9 Slow drift | Slow fade damped near the ground, static grain, honesty rules (lesson 11). |
+| #12 Toronto protection outline | Move earlier (block only on #1); add the ravine figure (lesson 16). |
+| #16 Phone layout | Add reading on touch (lesson 14). |
+| #17 Intro text | Re-think given "no panels"; possibly a single line that fades. |
+| #2 Choose sites | Require a boreal clearcut site. |
+| Draft #23 Other maps | Reuse `build.py`; six maps already fetched for Southern Ontario. |
+| Draft #24 Agreement layer | Becomes the ochre speckle state, not a toggle. |
+| New | Global context grid (four maps, 0.1°), from `global.py`. |
+| New | Check and load JRC GFC2020 (EUDR reference map). |
+| New | Clearcut state: Hansen loss inside FAO forest drawn as "still forest". |
